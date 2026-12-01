@@ -12,6 +12,7 @@ import type {
     IPackagePublisher,
     IRegistryClient,
     ITokenProvider,
+    NpmApprovalRequest,
 } from './core/index.ts';
 
 export type PublishOptions = {
@@ -49,6 +50,8 @@ export type TrustOptions = {
     fileSystem?: IFileSystem;
     npmCli?: INpmCli;
     logger?: ILogger;
+    /** Called with the browser URL when npm asks for 2FA approval; defaults to the logger, or stderr without one. */
+    onApproval?: (request: NpmApprovalRequest) => void | Promise<void>;
     gitRemoteFn?: (cwd: string) => Promise<string | undefined>;
     sleep?: (ms: number) => Promise<void>;
     now?: () => Date;

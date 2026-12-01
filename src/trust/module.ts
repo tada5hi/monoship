@@ -107,11 +107,17 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
     const dryRun = options.dryRun ?? false;
     const fileSystem = options.fileSystem ?? new NodeFileSystem();
     const logger = options.logger ?? new NoopLogger();
-    const npmCli = options.npmCli ?? new NodeNpmCli({
-        onApproval: (req) => {
-            logger.info(`Approve trust for ${req.packageName}: ${req.url}`);
-        },
+    const onApproval = options.onApproval ?? ((req) => {
+        const message = `Approve trust for ${req.packageName}: ${req.url}`;
+
+        // Without a logger the URL would be invisible and approval impossible.
+        if (options.logger) {
+            logger.info(message);
+        } else {
+            process.stderr.write(`${message}\n`);
+        }
     });
+    const npmCli = options.npmCli ?? new NodeNpmCli({ cwd, onApproval });
     const gitRemoteFn = options.gitRemoteFn ?? defaultGitRemote;
     const sleep = options.sleep ?? defaultSleep;
     const now = options.now ?? (() => new Date());
@@ -121,6 +127,10 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
     const requested = options.packages ?? [];
 
     // Preflight: everything that can throw happens before any npm write.
+    if (!(timeoutMs >= 0) || !(waitIntervalMs > 0)) {
+        throw new TrustError('stageWaitTimeoutMs must be >= 0 and stageWaitIntervalMs must be > 0');
+    }
+
     if (!isNpmjsRegistry(registry)) {
         throw new TrustError('Trusted publishing setup supports only registry.npmjs.org');
     }
@@ -270,7 +280,7 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
     }
 
     for (const plan of staged) {
-        let waited = 0;
+        const deadline = now().getTime() + timeoutMs;
         let visible = false;
 
         logger.info(`${plan.name}: waiting for npm to validate the placeholder (this can take several minutes)`);
@@ -286,12 +296,13 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
                 // treated as not visible yet, the timeout reports the failure
             }
 
-            if (waited >= timeoutMs) {
+            const remaining = deadline - now().getTime();
+
+            if (remaining <= 0) {
                 break;
             }
 
-            await sleep(waitIntervalMs);
-            waited += waitIntervalMs;
+            await sleep(Math.min(waitIntervalMs, remaining));
         }
 
         if (visible) {
@@ -312,6 +323,7 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
     toTrust.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
 
     let first = true;
+    let firstTrustedAt: Date | undefined;
 
     for (const plan of toTrust) {
         if (!first) {
@@ -319,6 +331,9 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
         }
 
         first = false;
+
+        // npm starts the 48h window when the config is created, so take the time before the call.
+        const startedAt = now();
 
         try {
             logger.info(`${plan.name}: configuring trust`);
@@ -330,6 +345,7 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
                 ...(options.environment ? { environment: options.environment } : {}),
             });
 
+            firstTrustedAt ??= startedAt;
             logger.success(`${plan.name}: trusted`);
             results.push({
                 name: plan.name,
@@ -352,10 +368,8 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
         results: sortResults(),
     };
 
-    const anyTrusted = results.some((r) => r.action === 'staged+trusted' || r.action === 'trusted');
-
-    if (anyTrusted) {
-        report.expiresAt = new Date(now().getTime() + EXPIRY_MS);
+    if (firstTrustedAt) {
+        report.expiresAt = new Date(firstTrustedAt.getTime() + EXPIRY_MS);
     }
 
     return report;

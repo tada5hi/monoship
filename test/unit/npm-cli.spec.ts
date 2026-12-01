@@ -147,6 +147,7 @@ describe('src/core/npm-cli/node', () => {
         const files: Record<string, string> = {};
         const removed: string[] = [];
         const cli = new NodeNpmCli({
+            cwd: '/project',
             execFn,
             tmpDirFn: async () => '/tmp/stage',
             writeFileFn: async (fp, c) => {
@@ -171,6 +172,7 @@ describe('src/core/npm-cli/node', () => {
         expect(calls[0]?.args).toEqual([
             'stage',
             'publish',
+            '/tmp/stage',
             '--tag',
             'stage',
             '--access',
@@ -179,7 +181,8 @@ describe('src/core/npm-cli/node', () => {
             '--registry',
             REG,
         ]);
-        expect(calls[0]?.options.cwd).toBe('/tmp/stage');
+        // npm runs in the project so its .npmrc (and auth) still applies.
+        expect(calls[0]?.options.cwd).toBe('/project');
         expect(removed).toEqual(['/tmp/stage']);
     });
 

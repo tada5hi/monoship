@@ -25,15 +25,20 @@ import type {
 
 const execFileAsync = promisify(execFile);
 
+type FetchFn = (url: string, init?: { signal?: AbortSignal }) => Promise<{ status: number; json(): Promise<unknown> }>;
+
 type NodeNpmCliOptions = {
+    /** Directory npm runs in, so the project .npmrc applies to every command. */
+    cwd?: string;
     execFn?: ExecFn;
     tmpDirFn?: () => Promise<string>;
     writeFileFn?: (filePath: string, content: string) => Promise<void>;
     rmFn?: (dirPath: string) => Promise<void>;
-    fetchFn?: (url: string) => Promise<{ status: number; json(): Promise<unknown> }>;
+    fetchFn?: FetchFn;
     onApproval?: (request: NpmApprovalRequest) => void | Promise<void>;
     promptOtp?: (message: string) => Promise<string | undefined>;
     sleep?: (ms: number) => Promise<void>;
+    now?: () => number;
     approvalTimeoutMs?: number;
     pollIntervalMs?: number;
 };
@@ -56,7 +61,19 @@ function redact(text: string): string {
     return text.replace(/--otp=\S+/g, '--otp=***');
 }
 
+function redactValues(detail: Record<string, unknown>): Record<string, unknown> {
+    const copy: Record<string, unknown> = {};
+
+    for (const [key, value] of Object.entries(detail)) {
+        copy[key] = typeof value === 'string' ? redact(value) : value;
+    }
+
+    return copy;
+}
+
 export class NodeNpmCli implements INpmCli {
+    private readonly cwd: string;
+
     private readonly execFn: ExecFn;
 
     private readonly tmpDirFn: () => Promise<string>;
@@ -65,13 +82,15 @@ export class NodeNpmCli implements INpmCli {
 
     private readonly rmFn: (dirPath: string) => Promise<void>;
 
-    private readonly fetchFn: NonNullable<NodeNpmCliOptions['fetchFn']>;
+    private readonly fetchFn: FetchFn;
 
     private readonly onApproval: NonNullable<NodeNpmCliOptions['onApproval']>;
 
     private readonly promptOtp: NonNullable<NodeNpmCliOptions['promptOtp']>;
 
     private readonly sleep: (ms: number) => Promise<void>;
+
+    private readonly now: () => number;
 
     private readonly approvalTimeoutMs: number;
 
@@ -80,16 +99,18 @@ export class NodeNpmCli implements INpmCli {
     // ----------------------------------------------------
 
     constructor(options: NodeNpmCliOptions = {}) {
+        this.cwd = options.cwd || process.cwd();
         this.execFn = options.execFn || execFileAsync;
         this.tmpDirFn = options.tmpDirFn || (() => mkdtemp(path.join(os.tmpdir(), 'monoship-stage-')));
         this.writeFileFn = options.writeFileFn || ((fp, content) => writeFile(fp, content, 'utf-8'));
         this.rmFn = options.rmFn || ((dp) => rm(dp, { recursive: true, force: true }));
-        this.fetchFn = options.fetchFn || ((url) => fetch(url));
+        this.fetchFn = options.fetchFn || ((url, init) => fetch(url, init));
         this.onApproval = options.onApproval || (() => {});
         this.promptOtp = options.promptOtp || defaultPromptOtp;
         this.sleep = options.sleep || ((ms) => new Promise((resolve) => {
             setTimeout(resolve, ms);
         }));
+        this.now = options.now || Date.now;
         this.approvalTimeoutMs = options.approvalTimeoutMs ?? 300_000;
         this.pollIntervalMs = options.pollIntervalMs ?? 2000;
     }
@@ -97,13 +118,13 @@ export class NodeNpmCli implements INpmCli {
     // ----------------------------------------------------
 
     async version(): Promise<string> {
-        const { stdout } = await this.run(['--version'], process.cwd());
+        const { stdout } = await this.run(['--version'], this.cwd);
 
         return stdout.trim();
     }
 
     async whoami(options: NpmCommandOptions): Promise<string> {
-        const { stdout } = await this.run(['whoami', '--registry', options.registry], process.cwd());
+        const { stdout } = await this.run(['whoami', '--registry', options.registry], this.cwd);
 
         return stdout.trim();
     }
@@ -112,7 +133,7 @@ export class NodeNpmCli implements INpmCli {
         try {
             const { stdout } = await this.run(
                 ['view', name, 'versions', '--json', '--registry', options.registry],
-                process.cwd(),
+                this.cwd,
             );
             const parsed = parseJsonValues(stdout).at(-1);
 
@@ -141,9 +162,11 @@ export class NodeNpmCli implements INpmCli {
             await this.writeFileFn(path.join(dir, 'package.json'), `${JSON.stringify(stub.manifest, null, 2)}\n`);
             await this.writeFileFn(path.join(dir, 'README.md'), stub.readme);
 
+            // Run from the project so its .npmrc applies; the stub dir is the package spec.
             await this.run([
                 'stage',
                 'publish',
+                dir,
                 '--tag',
                 options.tag,
                 '--access',
@@ -151,7 +174,7 @@ export class NodeNpmCli implements INpmCli {
                 '--json',
                 '--registry',
                 options.registry,
-            ], dir);
+            ], this.cwd);
         } finally {
             await this.rmFn(dir);
         }
@@ -181,7 +204,7 @@ export class NodeNpmCli implements INpmCli {
 
     private async withOtp(name: string, args: string[]): Promise<{ stdout: string; stderr: string }> {
         try {
-            return await this.run(args, process.cwd());
+            return await this.run(args, this.cwd);
         } catch (e: unknown) {
             if (!isObject(e) || e.code !== 'EOTP') {
                 throw e;
@@ -208,27 +231,39 @@ export class NodeNpmCli implements INpmCli {
                 );
             }
 
-            return this.run([...args, `--otp=${token}`], process.cwd());
+            return this.run([...args, `--otp=${token}`], this.cwd);
         }
     }
 
     private async awaitApproval(name: string, doneUrl: string): Promise<string> {
-        let elapsed = 0;
+        const deadline = this.now() + this.approvalTimeoutMs;
+        const timedOut = () => new NpmCliError(`Approval timed out for ${name}`, { code: 'EOTP' });
 
         while (true) {
-            let response: Awaited<ReturnType<typeof this.fetchFn>>;
+            const remaining = deadline - this.now();
+
+            if (remaining <= 0) {
+                throw timedOut();
+            }
+
+            let response: Awaited<ReturnType<FetchFn>>;
+            let body: unknown;
 
             try {
-                response = await this.fetchFn(doneUrl);
+                // The signal also bounds the body read below.
+                response = await this.fetchFn(doneUrl, { signal: AbortSignal.timeout(remaining) });
+                body = response.status === 200 ? await response.json() : undefined;
             } catch (e: unknown) {
+                if (this.now() >= deadline || (isObject(e) && e.name === 'TimeoutError')) {
+                    throw timedOut();
+                }
+
                 const reason = isError(e) ? e.message : 'network error';
 
                 throw new NpmCliError(`Approval failed for ${name} (${reason})`, { code: 'EOTP' });
             }
 
             if (response.status === 200) {
-                const body = await response.json();
-
                 if (isObject(body) && typeof body.token === 'string' && body.token) {
                     return body.token;
                 }
@@ -240,12 +275,13 @@ export class NodeNpmCli implements INpmCli {
                 throw new NpmCliError(`Approval failed for ${name} (HTTP ${response.status})`, { code: 'EOTP' });
             }
 
-            await this.sleep(this.pollIntervalMs);
-            elapsed += this.pollIntervalMs;
+            const left = deadline - this.now();
 
-            if (elapsed >= this.approvalTimeoutMs) {
-                throw new NpmCliError(`Approval timed out for ${name}`, { code: 'EOTP' });
+            if (left <= 0) {
+                throw timedOut();
             }
+
+            await this.sleep(Math.min(this.pollIntervalMs, left));
         }
     }
 
@@ -268,7 +304,7 @@ export class NodeNpmCli implements INpmCli {
                 .at(-1);
 
             if (withError) {
-                const detail = withError.error as Record<string, unknown>;
+                const detail = redactValues(withError.error as Record<string, unknown>);
                 const code = typeof detail.code === 'string' ? detail.code : undefined;
                 const summary = typeof detail.summary === 'string' ? detail.summary : undefined;
 

@@ -16,7 +16,6 @@ import {
     HapicRegistryClient,
     MemoryTokenProvider,
     NodeFileSystem,
-    NodeNpmCli,
     OidcTokenProvider,
     resolvePublisher,
 } from './core/index.ts';
@@ -199,12 +198,10 @@ cli
                 environment: options.environment,
                 packages: toArray(options.package),
                 dryRun: options.dryRun,
-                npmCli: new NodeNpmCli({
-                    onApproval: (req) => {
-                        logger.info(`Approve trust for ${req.packageName}: ${req.url}`);
-                        openBrowser(req.url);
-                    },
-                }),
+                onApproval: (req) => {
+                    logger.info(`Approve trust for ${req.packageName}: ${req.url}`);
+                    openBrowser(req.url);
+                },
                 logger,
             });
 

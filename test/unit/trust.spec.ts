@@ -42,6 +42,7 @@ function setup(
     files: MemoryFileSystem = createFiles(),
 ) {
     const sleeps: number[] = [];
+    let clock = NOW.getTime();
 
     return {
         sleeps,
@@ -52,8 +53,9 @@ function setup(
             gitRemoteFn: async () => 'git@github.com:o/r.git',
             sleep: async (ms) => {
                 sleeps.push(ms);
+                clock += ms;
             },
-            now: () => NOW,
+            now: () => new Date(clock),
             ...options,
         }),
     };
@@ -98,6 +100,19 @@ describe('trust', () => {
             workflow: 'release.yml',
             registry: 'https://registry.npmjs.org/',
         });
+    });
+
+    it('should report expiry from the first successful trust', async () => {
+        const npmCli = new MemoryNpmCli({ packages: { c: ['1.0.0'] } });
+        const report = await setup(npmCli).run();
+
+        // a is trusted at NOW, b two seconds later; the earlier config expires first.
+        expect(report.expiresAt).toEqual(new Date(NOW.getTime() + 48 * 3600 * 1000));
+    });
+
+    it('should reject a non-positive stage wait interval', async () => {
+        await expect(setup(new MemoryNpmCli(), { stageWaitIntervalMs: 0 }).run())
+            .rejects.toThrow(/stageWaitIntervalMs must be > 0/);
     });
 
     it('should stage all packages before trusting and sleep between trusts', async () => {

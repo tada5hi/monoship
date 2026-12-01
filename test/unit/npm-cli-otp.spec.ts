@@ -53,11 +53,17 @@ function createFetch(responses: Array<{ status: number; body?: unknown }>) {
 
 function createSleep() {
     const slept: number[] = [];
+    let clock = 0;
 
     return {
         slept,
+        now: () => clock,
+        advance: (ms: number) => {
+            clock += ms;
+        },
         sleep: async (ms: number) => {
             slept.push(ms);
+            clock += ms;
         },
     };
 }
@@ -139,11 +145,16 @@ describe('src/core/npm-cli/node otp relay', () => {
     it('should time out while approval stays pending', async () => {
         const { execFn } = createExec([eotp(true)]);
         const { fetchFn, urls } = createFetch([{ status: 202 }]);
-        const { sleep, slept } = createSleep();
+        const {
+            sleep, 
+            slept, 
+            now, 
+        } = createSleep();
         const cli = new NodeNpmCli({
             execFn,
             fetchFn,
             sleep,
+            now,
             approvalTimeoutMs: 6000,
             pollIntervalMs: 2000,
         });
@@ -153,6 +164,50 @@ describe('src/core/npm-cli/node otp relay', () => {
         expect(err.message).toMatch(/Approval timed out for a/);
         expect(urls).toHaveLength(3);
         expect(slept).toEqual([2000, 2000, 2000]);
+    });
+
+    it('should count request time toward the approval timeout', async () => {
+        const { execFn } = createExec([eotp(true)]);
+        const {
+            sleep, 
+            slept, 
+            now, 
+            advance, 
+        } = createSleep();
+        let requests = 0;
+        const cli = new NodeNpmCli({
+            execFn,
+            fetchFn: async () => {
+                requests++;
+                advance(3000);
+
+                return { status: 202, json: async () => undefined };
+            },
+            sleep,
+            now,
+            approvalTimeoutMs: 6000,
+            pollIntervalMs: 2000,
+        });
+        const err = await cli.trustGithub('a', OPTS).catch((e) => e);
+
+        expect(err.message).toMatch(/Approval timed out for a/);
+        expect(requests).toBe(2);
+        expect(slept).toEqual([2000]);
+    });
+
+    it('should abort a request that never settles at the deadline', async () => {
+        const { execFn } = createExec([eotp(true)]);
+        const cli = new NodeNpmCli({
+            execFn,
+            fetchFn: (_url, init) => new Promise((_resolve, reject) => {
+                init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+            }),
+            approvalTimeoutMs: 20,
+        });
+        const err = await cli.trustGithub('a', OPTS).catch((e) => e);
+
+        expect(err.code).toBe('EOTP');
+        expect(err.message).toMatch(/Approval timed out for a/);
     });
 
     it('should prompt for an otp without approval urls', async () => {
@@ -226,6 +281,17 @@ describe('src/core/npm-cli/node otp redaction', () => {
 
         expect(err).toBeInstanceOf(NpmCliError);
         expectClean(err);
+    });
+
+    it('should not leak the token through the json error detail', async () => {
+        const jsonLeak = { reject: { stdout: JSON.stringify({ error: { code: 'E401', summary: 'Rejected --otp=t1' } }) } };
+        const { execFn } = createExec([eotp(true), jsonLeak]);
+        const { fetchFn } = createFetch([{ status: 200, body: { token: 't1' } }]);
+        const err = await new NodeNpmCli({ execFn, fetchFn }).trustGithub('a', OPTS).catch((e) => e);
+
+        expect(err.code).toBe('E401');
+        expectClean(err);
+        expect(JSON.stringify(err.detail)).not.toContain('t1');
     });
 
     it('should not leak a prompted otp on retry failure', async () => {
