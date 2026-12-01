@@ -5,12 +5,22 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import hapic, { isClientError } from 'hapic';
-import { REGISTRY_URL } from '../../constants.ts';
+import hapic, { isClientError, isClientErrorDueTimeout } from 'hapic';
+import { REGISTRY_TIMEOUT, REGISTRY_URL } from '../../constants.ts';
 import { RegistryError } from './error.ts';
-import type { IRegistryClient, Packument } from './types.ts';
+import type { HapicRegistryClientOptions, IRegistryClient, Packument } from './types.ts';
 
 export class HapicRegistryClient implements IRegistryClient {
+    private readonly timeout: number;
+
+    // ----------------------------------------------------
+
+    constructor(options: HapicRegistryClientOptions = {}) {
+        this.timeout = options.timeout ?? REGISTRY_TIMEOUT;
+    }
+
+    // ----------------------------------------------------
+
     async getPackument(
         name: string,
         options: { registry: string; token?: string },
@@ -24,16 +34,12 @@ export class HapicRegistryClient implements IRegistryClient {
         try {
             const response = await hapic.get(
                 new URL(this.encodeName(name), options.registry || REGISTRY_URL).href,
-                { headers },
+                { headers, timeout: this.timeout },
             );
 
             return response.data;
         } catch (e) {
-            if (isClientError(e)) {
-                throw new RegistryError(e.message, e.statusCode || 500);
-            }
-
-            throw new RegistryError(`Registry request failed for ${name}`, 500);
+            throw this.toRegistryError(e, name);
         }
     }
 
@@ -56,14 +62,10 @@ export class HapicRegistryClient implements IRegistryClient {
             await hapic.put(
                 new URL(path, options.registry || REGISTRY_URL).href,
                 JSON.stringify(version),
-                { headers },
+                { headers, timeout: this.timeout },
             );
         } catch (e) {
-            if (isClientError(e)) {
-                throw new RegistryError(e.message, e.statusCode || 500);
-            }
-
-            throw new RegistryError(`Registry request failed for ${name}`, 500);
+            throw this.toRegistryError(e, name);
         }
     }
 
@@ -72,5 +74,20 @@ export class HapicRegistryClient implements IRegistryClient {
     private encodeName(name: string): string {
         return encodeURIComponent(name)
             .replace(/^%40/, '@');
+    }
+
+    private toRegistryError(e: unknown, name: string): RegistryError {
+        if (isClientErrorDueTimeout(e)) {
+            return new RegistryError(
+                `Registry request for ${name} timed out after ${this.timeout} ms`,
+                504,
+            );
+        }
+
+        if (isClientError(e)) {
+            return new RegistryError(e.message, e.statusCode || 500);
+        }
+
+        return new RegistryError(`Registry request failed for ${name}`, 500);
     }
 }

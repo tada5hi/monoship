@@ -26,3 +26,13 @@ export interface IRegistryClient {
      */
     putDistTag(name: string, tag: string, version: string, options: { registry: string; token?: string }): Promise<void>;
 }
+
+export type HapicRegistryClientOptions = {
+    /**
+     * Abort a registry request (including reading the response body)
+     * after this many milliseconds.
+     *
+     * default: REGISTRY_TIMEOUT (30000)
+     */
+    timeout?: number;
+};
