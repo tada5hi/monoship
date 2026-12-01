@@ -81,7 +81,7 @@ describe('src/core/npm-cli/node otp relay', () => {
             },
         });
 
-        expect(await cli.trustGithub('a', OPTS)).toEqual({ id: 'x1' });
+        await cli.trustGithub('a', OPTS);
         expect(requests).toEqual([{
             packageName: 'a',
             action: 'trust',
@@ -120,7 +120,7 @@ describe('src/core/npm-cli/node otp relay', () => {
             sleep: createSleep().sleep, 
         });
 
-        expect(await cli.trustGithub('a', OPTS)).toEqual({ id: 'x2' });
+        await cli.trustGithub('a', OPTS);
         expect(calls[1]?.at(-1)).toBe('--otp=t2');
     });
 

@@ -101,12 +101,10 @@ describe('trust', () => {
     });
 
     it('should stage all packages before trusting and sleep between trusts', async () => {
-        const npmCli = new MemoryNpmCli({
-            packages: { c: ['1.0.0'] },
-            trustIds: { a: 'id-a' },
-        });
+        const npmCli = new MemoryNpmCli({ packages: { c: ['1.0.0'] } });
         const { run, sleeps } = setup(npmCli);
-        const report = await run();
+
+        await run();
 
         expect(writes(npmCli).map((c) => `${c.method}:${c.name}`)).toEqual([
             'stagePublish:a',
@@ -115,7 +113,6 @@ describe('trust', () => {
             'trustGithub:b',
         ]);
         expect(sleeps.filter((ms) => ms === 2000)).toHaveLength(1);
-        expect(report.results[0].trustId).toBe('id-a');
     });
 
     it('should trust an existing package listed in packages', async () => {
@@ -132,7 +129,7 @@ describe('trust', () => {
         expect(npmCli.calls.some((c) => c.method === 'stagePublish')).toBe(false);
     });
 
-    it('should trust a package that only has the stage placeholder', async () => {
+    it('should skip a package that only has the stage placeholder', async () => {
         const npmCli = new MemoryNpmCli({
             packages: {
                 a: ['0.0.0-stage'],
@@ -141,6 +138,24 @@ describe('trust', () => {
             },
         });
         const report = await setup(npmCli).run();
+
+        expect(report.results[0]).toEqual({
+            name: 'a',
+            action: 'skipped',
+            reason: 'placeholder exists (use --package to configure)',
+        });
+        expect(writes(npmCli)).toHaveLength(0);
+    });
+
+    it('should trust a placeholder-only package listed in packages', async () => {
+        const npmCli = new MemoryNpmCli({
+            packages: {
+                a: ['0.0.0-stage'],
+                b: ['1.0.0'],
+                c: ['1.0.0'],
+            },
+        });
+        const report = await setup(npmCli, { packages: ['a'] }).run();
 
         expect(report.results[0]).toEqual({ name: 'a', action: 'trusted' });
     });
@@ -161,7 +176,7 @@ describe('trust', () => {
         const report = await setup(npmCli, { dryRun: true }).run();
 
         expect(report.dryRun).toBe(true);
-        expect(report.results.map((r) => r.action)).toEqual(['staged+trusted', 'skipped', 'trusted']);
+        expect(report.results.map((r) => r.action)).toEqual(['staged+trusted', 'skipped', 'skipped']);
         expect(writes(npmCli)).toHaveLength(0);
         expect(report.expiresAt).toBeUndefined();
     });

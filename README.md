@@ -188,7 +188,8 @@ npx monoship trust            # stage placeholders and configure trust
 For every publishable workspace package the registry does not know yet, it stages a placeholder
 (npm creates the package with the version `0.0.0-stage`) and then runs `npm trust github` for it.
 Packages that already exist are skipped, unless you name them with `--package`.
-A package whose only version is the `0.0.0-stage` placeholder gets trust configured automatically on a rerun.
+A package whose only version is the `0.0.0-stage` placeholder counts as existing and is skipped too, so a
+rerun does not ask for another approval or create a duplicate config.
 
 Requirements:
 
@@ -210,7 +211,7 @@ continues once you approve. It never reads or stores your npm token.
 | `--repository <repository>` | `string` | Git `origin` remote | GitHub repository as `owner/repo`. |
 | `--workflow <workflow>` | `string` | Detected | Release workflow file name, for example `release.yml`. Detected from the workflows that use monoship. |
 | `--environment <environment>` | `string` | none | GitHub environment name to bind the trust to. |
-| `--package <name>` | `string` | none | Also configure trust for this existing package. Repeatable. |
+| `--package <name>` | `string` | none | Configure trust for this existing package, including a placeholder-only one. Repeatable. |
 | `--dryRun` | `boolean` | `false` | Show what would be done without changing anything. |
 
 ### Things to know
@@ -222,7 +223,7 @@ continues once you approve. It never reads or stores your npm token.
 - **Never reject the staged placeholder.** Rejecting the `0.0.0-stage` stub on npmjs.com deletes the package
   again, and trust can no longer be configured on it.
 - The command exits with `1` when a package failed, or when its placeholder was staged but trust could not be
-  configured. Run it again to retry those packages.
+  configured. Retry a package with `monoship trust --package <name>`; monoship prints this hint for each one.
 
 ## GitHub Action
 

@@ -21,7 +21,6 @@ import type {
     NpmStagePublishOptions,
     NpmStageStub,
     NpmTrustGithubOptions,
-    NpmTrustResult,
 } from './types.ts';
 
 const execFileAsync = promisify(execFile);
@@ -158,7 +157,7 @@ export class NodeNpmCli implements INpmCli {
         }
     }
 
-    async trustGithub(name: string, options: NpmTrustGithubOptions): Promise<NpmTrustResult> {
+    async trustGithub(name: string, options: NpmTrustGithubOptions): Promise<void> {
         const args = [
             'trust',
             'github',
@@ -175,12 +174,7 @@ export class NodeNpmCli implements INpmCli {
 
         args.push('--allow-publish', '--yes', '--json', '--registry', options.registry);
 
-        const { stdout } = await this.withOtp(name, args);
-        const withId = parseJsonValues(stdout)
-            .filter((v): v is Record<string, unknown> => isObject(v) && typeof v.id === 'string')
-            .at(-1);
-
-        return withId ? { id: withId.id as string } : {};
+        await this.withOtp(name, args);
     }
 
     // ----------------------------------------------------

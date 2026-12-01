@@ -202,13 +202,6 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
                 name,
                 stage: true,
             });
-        } else if (versions.length === 1 && versions[0] === STAGE_VERSION) {
-            logger.info(`${name}: placeholder present, will trust`);
-            planned.push({
-                pkg,
-                name,
-                stage: false,
-            });
         } else if (requested.includes(name)) {
             logger.info(`${name}: exists, will trust`);
             planned.push({
@@ -217,11 +210,13 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
                 stage: false,
             });
         } else {
-            logger.info(`${name}: exists, skipping`);
+            const placeholder = versions.length === 1 && versions[0] === STAGE_VERSION;
+
+            logger.info(`${name}: ${placeholder ? 'placeholder exists' : 'exists'}, skipping (use --package to configure)`);
             results.push({
                 name,
                 action: 'skipped',
-                reason: 'exists (use --package to configure)',
+                reason: placeholder ? 'placeholder exists (use --package to configure)' : 'exists (use --package to configure)',
             });
             planned.push({
                 pkg,
@@ -328,7 +323,7 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
         try {
             logger.info(`${plan.name}: configuring trust`);
 
-            const result = await npmCli.trustGithub(plan.name, {
+            await npmCli.trustGithub(plan.name, {
                 registry,
                 repository,
                 workflow,
@@ -339,7 +334,6 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
             results.push({
                 name: plan.name,
                 action: plan.stage ? 'staged+trusted' : 'trusted',
-                ...(result.id ? { trustId: result.id } : {}),
             });
         } catch (e) {
             logger.warn(`${plan.name}: trust failed: ${messageOf(e)}`);

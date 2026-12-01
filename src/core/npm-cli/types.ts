@@ -20,7 +20,6 @@ export type NpmApprovalRequest = {
     action: string;
     url: string
 };
-export type NpmTrustResult = { id?: string };
 
 export interface INpmCli {
     version(): Promise<string>;
@@ -28,5 +27,5 @@ export interface INpmCli {
     /** Published versions; `undefined` when npm answers E404. */
     view(name: string, options: NpmCommandOptions): Promise<string[] | undefined>;
     stagePublish(stub: NpmStageStub, options: NpmStagePublishOptions): Promise<void>;
-    trustGithub(name: string, options: NpmTrustGithubOptions): Promise<NpmTrustResult>;
+    trustGithub(name: string, options: NpmTrustGithubOptions): Promise<void>;
 }

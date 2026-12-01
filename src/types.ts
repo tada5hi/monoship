@@ -63,7 +63,6 @@ export type TrustResult = {
     name: string;
     action: TrustAction;
     reason?: string;
-    trustId?: string;
 };
 
 export type TrustReport = {

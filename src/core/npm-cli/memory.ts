@@ -12,7 +12,6 @@ import type {
     NpmStagePublishOptions,
     NpmStageStub,
     NpmTrustGithubOptions,
-    NpmTrustResult,
 } from './types.ts';
 
 type MemoryNpmCliOptions = {
@@ -25,7 +24,6 @@ type MemoryNpmCliOptions = {
         /** Makes `view` throw for a package once it has been staged. */
         viewAfterStage?: Record<string, Error>;
     };
-    trustIds?: Record<string, string>;
     /** Views that still answer `undefined` after a stage (`Infinity` for never visible). */
     stageVisibleAfterViews?: number;
 };
@@ -46,8 +44,6 @@ export class MemoryNpmCli implements INpmCli {
 
     private readonly failures: NonNullable<MemoryNpmCliOptions['failures']>;
 
-    private readonly trustIds: Record<string, string>;
-
     private readonly stageVisibleAfterViews: number;
 
     private readonly hiddenViews: Record<string, number>;
@@ -60,7 +56,6 @@ export class MemoryNpmCli implements INpmCli {
         this.user = 'user' in options ? options.user : 'tester';
         this.packages = { ...options.packages };
         this.failures = options.failures || {};
-        this.trustIds = options.trustIds || {};
         this.stageVisibleAfterViews = options.stageVisibleAfterViews ?? 0;
         this.hiddenViews = {};
     }
@@ -127,7 +122,7 @@ export class MemoryNpmCli implements INpmCli {
         this.hiddenViews[name] = this.stageVisibleAfterViews;
     }
 
-    async trustGithub(name: string, options: NpmTrustGithubOptions): Promise<NpmTrustResult> {
+    async trustGithub(name: string, options: NpmTrustGithubOptions): Promise<void> {
         this.calls.push({
             method: 'trustGithub',
             name,
@@ -139,9 +134,5 @@ export class MemoryNpmCli implements INpmCli {
         if (failure) {
             throw failure;
         }
-
-        const id = this.trustIds[name];
-
-        return id ? { id } : {};
     }
 }

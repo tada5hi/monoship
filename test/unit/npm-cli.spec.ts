@@ -111,19 +111,6 @@ describe('src/core/npm-cli/node', () => {
         ]);
     });
 
-    it('should return id from trust github stdout or empty object', async () => {
-        const opts = {
-            registry: REG,
-            repository: 'o/r',
-            workflow: 'w.yml',
-        };
-        const a = createExec({ stdout: '{"id":"abc","type":"github"}' });
-        const b = createExec({ stdout: 'id: abc' });
-
-        expect(await new NodeNpmCli({ execFn: a.execFn }).trustGithub('x', opts)).toEqual({ id: 'abc' });
-        expect(await new NodeNpmCli({ execFn: b.execFn }).trustGithub('x', opts)).toEqual({});
-    });
-
     it('should throw NpmCliError with code and detail from stdout JSON', async () => {
         const { execFn } = createExec({ reject: { stdout: '{"error":{"code":"E403","summary":"Forbidden","authUrl":"u"}}' } });
         const err = await new NodeNpmCli({ execFn })
@@ -237,12 +224,11 @@ describe('src/core/npm-cli/memory', () => {
         expect(cli.calls.map((c) => c.method)).toEqual(['view', 'stagePublish', 'view']);
     });
 
-    it('should reject whoami without user and honor failures and ids', async () => {
+    it('should reject whoami without user and honor failures', async () => {
         const failure = new Error('x');
         const cli = new MemoryNpmCli({
             user: undefined,
             failures: { trustGithub: { bad: failure } },
-            trustIds: { ok: 'id1' },
         });
         const o = {
             registry: REG,
@@ -252,7 +238,7 @@ describe('src/core/npm-cli/memory', () => {
 
         await expect(cli.whoami({ registry: REG })).rejects.toMatchObject({ code: 'ENEEDAUTH' });
         await expect(cli.trustGithub('bad', o)).rejects.toBe(failure);
-        expect(await cli.trustGithub('ok', o)).toEqual({ id: 'id1' });
+        await expect(cli.trustGithub('ok', o)).resolves.toBeUndefined();
         expect(await new MemoryNpmCli().version()).toBe('11.20.0');
     });
 });

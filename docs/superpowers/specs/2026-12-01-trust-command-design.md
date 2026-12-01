@@ -129,11 +129,11 @@ $ monoship trust
    user's npm auth applies and restricted packages are not mistaken for missing ones; an anonymous registry
    request would return 404 for them):
    - `E404` → **missing**: stage a placeholder, then configure trust.
-   - only version is `0.0.0-stage` → **placeholder from an earlier run**: configure trust (covers reruns after
-     a stage-wait, approval, or trust failure). If the earlier trust had in fact succeeded, this creates a
-     second identical config; accepted, since the registry allows up to 10 and the duplicate expires unused.
-   - exists and listed in `--package` → configure trust only.
-   - exists, not listed → skipped, reported.
+   - exists and listed in `--package` → configure trust only (also when the only version is `0.0.0-stage`).
+   - exists, not listed → skipped, reported. This includes a package whose only version is `0.0.0-stage`
+     (reason `placeholder exists (use --package to configure)`). Decision, changed 2026-12-01 after audit:
+     avoids repeated approvals and duplicate configs on every rerun. Recovery after a failed trust is
+     explicit: the CLI prints `rerun with --package <name> to retry trust`.
    - A fully unpublished name also returns `E404` from `npm view` (verified on the probe), so it is
      classified missing; if npm then refuses the stage publish, that package fails with npm's message.
 4. **Stage placeholders** for all missing packages first (no 2FA, so the user is not interrupted while
@@ -216,10 +216,9 @@ Follows the hexagonal rules in `.agents/architecture.md`.
 - **CLI**: `cli.ts` adds the `trust` subcommand and wires real adapters.
 
 `TrustResult` per package: `{ name, action: 'staged+trusted' | 'trusted' | 'staged' | 'skipped' | 'failed',
-reason?, trustId? }`. `staged` means the placeholder exists but trust failed; a rerun picks it up.
-`trustId` is filled when the `npm trust github` output carries an id (the human-readable output on the probe
-did: `id: 56d5...`); the `--json` success shape was not observed, so the adapter parses it defensively and
-leaves `trustId` empty otherwise. Never call `trust list` just to obtain it.
+reason? }`. `staged` means the placeholder exists but trust failed; retry it with `--package <name>`.
+There is no trust id: the `npm trust github --json` success shape was never observed and nothing uses it
+(removed 2026-12-01 after audit).
 
 ## Testing
 

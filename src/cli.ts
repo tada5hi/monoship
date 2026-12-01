@@ -213,20 +213,19 @@ cli
             const skipped = report.results.filter((r) => r.action === 'skipped');
 
             if (report.dryRun) {
-                for (const result of report.results) {
-                    if (result.action === 'skipped') {
-                        logger.info(`${result.name}: skipped: ${result.reason}`);
-                    } else if (result.action === 'staged+trusted') {
-                        logger.info(`${result.name}: would stage and trust`);
-                    } else {
-                        logger.info(`${result.name}: would trust`);
-                    }
-                }
+                const staging = report.results.filter((r) => r.action === 'staged+trusted').length;
+                const trusting = staging + report.results.filter((r) => r.action === 'trusted').length;
+
+                logger.info(`Dry run: would stage ${staging}, trust ${trusting}, skip ${skipped.length}.`);
             } else {
                 logger.info(`Trusted ${done.length}, skipped ${skipped.length}, failed ${failures.length}.`);
 
                 for (const result of failures) {
                     logger.error(`${result.name}: ${result.action}${result.reason ? `: ${result.reason}` : ''}`);
+                }
+
+                for (const result of failures) {
+                    logger.info(`${result.name}: rerun with --package ${result.name} to retry trust`);
                 }
             }
 
