@@ -6,3 +6,4 @@
  */
 
 export * from './object.ts';
+export * from './json.ts';

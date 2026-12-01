@@ -257,7 +257,7 @@ describe('trust', () => {
         });
     });
 
-    it('should default to a 5s stage wait interval', async () => {
+    it('should default to a 10s stage wait interval', async () => {
         const npmCli = new MemoryNpmCli({
             packages: {
                 b: ['1.0.0'],
@@ -269,7 +269,7 @@ describe('trust', () => {
 
         await run();
 
-        expect(sleeps).toContain(5000);
+        expect(sleeps).toContain(10_000);
     });
 
     it('should detect dist/cli.mjs workflows with rootPackage false', async () => {

@@ -17,7 +17,7 @@
 - Placeholder stub version `0.0.0-placeholder`, staged with `--tag placeholder`. Never run `npm stage reject`.
 - Every 2FA-capable npm call passes `--json`; OTP is passed as `--otp=<token>` (always the `=` form).
 - Never call `npm trust list`. Never read the user's npm auth token.
-- Trust calls are sequential, `2000` ms apart. Approval polling every `2000` ms, timeout `300000` ms. Stage existence polling every `5000` ms, timeout `180000` ms per package.
+- Trust calls are sequential, `2000` ms apart. Approval polling every `2000` ms, timeout `300000` ms. Stage existence polling every `10000` ms, timeout `900000` ms per package.
 - Trust permissions flag: `--allow-publish`; always `--yes`.
 - Expiry warning: 48 hours after the run, printed as an absolute time, only if at least one trust config was created.
 - Hexagonal rules from `.agents/conventions.md`: port in `types.ts`, real + memory adapter, no `vi.mock`, no `instanceof Error` (use `isError`/`isObject`), domain errors extend `BaseError`, class section separators, private fields `readonly`.

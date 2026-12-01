@@ -93,6 +93,37 @@ describe('src/core/npm-cli/node otp relay', () => {
         expect(calls[1]?.slice(0, -1)).toEqual(calls[0]);
     });
 
+    it('should detect EOTP in a two-document stdout', async () => {
+        const stdout = `{
+  "package": "@tada5hi/monoship-trust-probe",
+  "file": "release.yml",
+  "repository": "tada5hi/monoship-trust-probe",
+  "permissions": [
+    "createPackage"
+  ]
+}
+{
+  "error": {
+    "code": "EOTP",
+    "summary": "This operation requires a one-time password.",
+    "detail": "Open this URL ...",
+    "authUrl": "${AUTH}",
+    "doneUrl": "${DONE}"
+  }
+}
+`;
+        const { execFn, calls } = createExec([{ reject: { stdout } }, { stdout: '{"id":"x2"}' }]);
+        const { fetchFn } = createFetch([{ status: 200, body: { token: 't2' } }]);
+        const cli = new NodeNpmCli({
+            execFn, 
+            fetchFn, 
+            sleep: createSleep().sleep, 
+        });
+
+        expect(await cli.trustGithub('a', OPTS)).toEqual({ id: 'x2' });
+        expect(calls[1]?.at(-1)).toBe('--otp=t2');
+    });
+
     it('should fail on unexpected approval status', async () => {
         const { execFn } = createExec([eotp(true)]);
         const { fetchFn } = createFetch([{ status: 500 }]);

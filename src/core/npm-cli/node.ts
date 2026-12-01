@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { promisify } from 'node:util';
-import { isError, isObject } from '../../utils/index.ts';
+import { isError, isObject, parseJsonValues } from '../../utils/index.ts';
 import type { ExecFn } from '../publisher/types.ts';
 import { NpmCliError } from './error.ts';
 import type {
@@ -50,18 +50,6 @@ async function defaultPromptOtp(message: string): Promise<string | undefined> {
         return (await rl.question(message)).trim() || undefined;
     } finally {
         rl.close();
-    }
-}
-
-function parseJson(text: unknown): unknown {
-    if (typeof text !== 'string' || !text.trim()) {
-        return undefined;
-    }
-
-    try {
-        return JSON.parse(text);
-    } catch {
-        return undefined;
     }
 }
 
@@ -127,7 +115,7 @@ export class NodeNpmCli implements INpmCli {
                 ['view', name, 'versions', '--json', '--registry', options.registry],
                 process.cwd(),
             );
-            const parsed = parseJson(stdout);
+            const parsed = parseJsonValues(stdout).at(-1);
 
             if (typeof parsed === 'string') {
                 return [parsed];
@@ -188,13 +176,11 @@ export class NodeNpmCli implements INpmCli {
         args.push('--allow-publish', '--yes', '--json', '--registry', options.registry);
 
         const { stdout } = await this.withOtp(name, args);
-        const parsed = parseJson(stdout);
+        const withId = parseJsonValues(stdout)
+            .filter((v): v is Record<string, unknown> => isObject(v) && typeof v.id === 'string')
+            .at(-1);
 
-        if (isObject(parsed) && typeof parsed.id === 'string') {
-            return { id: parsed.id };
-        }
-
-        return {};
+        return withId ? { id: withId.id as string } : {};
     }
 
     // ----------------------------------------------------
@@ -283,10 +269,12 @@ export class NodeNpmCli implements INpmCli {
         const stderr = isObject(e) && typeof e.stderr === 'string' ? e.stderr : '';
 
         for (const text of [stdout, stderr]) {
-            const parsed = parseJson(text);
+            const withError = parseJsonValues(text)
+                .filter((v): v is Record<string, unknown> => isObject(v) && isObject(v.error))
+                .at(-1);
 
-            if (isObject(parsed) && isObject(parsed.error)) {
-                const detail = parsed.error as Record<string, unknown>;
+            if (withError) {
+                const detail = withError.error as Record<string, unknown>;
                 const code = typeof detail.code === 'string' ? detail.code : undefined;
                 const summary = typeof detail.summary === 'string' ? detail.summary : undefined;
 

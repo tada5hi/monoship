@@ -50,6 +50,7 @@ These were observed against registry.npmjs.org and drive the design:
 | Action | Observed |
 |--------|----------|
 | `npm stage publish` on a new name | No 2FA. A prerelease stub version requires `--tag`. Status is `validating` for ~40s, then `staged`. npm then creates the package with version `0.0.0-stage`, dist-tag `latest: 0.0.0-stage`, and npm's own "Temporary Holding Version" README. Our stub's content stays hidden in the stage queue. |
+| Stage validation time | 40s on the first probe, about 7.5 min on the second (2026-12-01); status `validating` then `staged`. |
 | `npm trust github <pkg> --repository o/r --file f.yml --allow-publish --yes` | Works on the `0.0.0-stage` package. Requires 2FA. The resulting config has permissions `publish, stage publish` (npm adds stage publish). |
 | `npm trust list <pkg> --json` | Requires 2FA too. Output is a JSON object `{ id, type, file, repository, permissions: ["createPackage", "createStagedPackage"] }`. |
 | 2FA without a TTY | Fails with `EOTP`. With `--json`, the error body contains `error.authUrl` (browser approval page) and `error.doneUrl`. |
@@ -136,7 +137,7 @@ $ monoship trust
 4. **Stage placeholders** for all missing packages first (no 2FA, so the user is not interrupted while
    waiting). For each: write a stub to a temp dir and run `npm stage publish --tag placeholder
    --access public --registry <registry> --json` in it. Then wait until the package exists
-   (`npm view` succeeds), polling every 5s, up to 3 minutes per package; on timeout report and skip
+   (`npm view` succeeds), polling every 10s, up to 15 minutes per package; on timeout report and skip
    trust for it.
 5. **Configure trust** sequentially, 2 seconds apart: `npm trust github <name> --repository <r> --file <w>
    [--environment <e>] --allow-publish --yes --json --registry <registry>`, through the 2FA relay below.

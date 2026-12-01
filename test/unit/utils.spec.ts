@@ -3,7 +3,7 @@ import {
     expect, 
     it,
 } from 'vitest';
-import { isError, isObject } from '../../src/utils/index.ts';
+import { isError, isObject, parseJsonValues } from '../../src/utils/index.ts';
 
 describe('src/utils', () => {
     describe('isObject', () => {
@@ -50,6 +50,32 @@ describe('src/utils', () => {
             expect(isError(null)).toBe(false);
             expect(isError('error')).toBe(false);
             expect(isError(undefined)).toBe(false);
+        });
+    });
+
+    describe('parseJsonValues', () => {
+        it('should parse a single object', () => {
+            expect(parseJsonValues('{"a":1}')).toEqual([{ a: 1 }]);
+        });
+
+        it('should split two concatenated pretty objects', () => {
+            const text = '{\n  "a": [\n    1\n  ]\n}\n{\n  "error": {\n    "code": "EOTP"\n  }\n}\n';
+
+            expect(parseJsonValues(text)).toEqual([{ a: [1] }, { error: { code: 'EOTP' } }]);
+        });
+
+        it('should parse a bare string and an array', () => {
+            expect(parseJsonValues('"1.0.0"\n')).toEqual(['1.0.0']);
+            expect(parseJsonValues('["1.0.0","1.1.0"]')).toEqual([['1.0.0', '1.1.0']]);
+        });
+
+        it('should ignore braces inside strings and handle escaped quotes', () => {
+            expect(parseJsonValues('{"a":"}{ \\" ]"}{"b":"x"}')).toEqual([{ a: '}{ " ]' }, { b: 'x' }]);
+        });
+
+        it('should return nothing for empty or non-string input', () => {
+            expect(parseJsonValues('  ')).toEqual([]);
+            expect(parseJsonValues(undefined)).toEqual([]);
         });
     });
 });

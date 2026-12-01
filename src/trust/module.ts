@@ -115,8 +115,8 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
     const gitRemoteFn = options.gitRemoteFn ?? defaultGitRemote;
     const sleep = options.sleep ?? defaultSleep;
     const now = options.now ?? (() => new Date());
-    const timeoutMs = options.stageWaitTimeoutMs ?? 180_000;
-    const waitIntervalMs = options.stageWaitIntervalMs ?? 5000;
+    const timeoutMs = options.stageWaitTimeoutMs ?? 900_000;
+    const waitIntervalMs = options.stageWaitIntervalMs ?? 10_000;
     const trustIntervalMs = options.trustIntervalMs ?? 2000;
     const requested = options.packages ?? [];
 
@@ -277,6 +277,8 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
     for (const plan of staged) {
         let waited = 0;
         let visible = false;
+
+        logger.info(`${plan.name}: waiting for npm to validate the placeholder (this can take several minutes)`);
 
         for (;;) {
             try {

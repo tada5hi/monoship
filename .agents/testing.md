@@ -31,10 +31,10 @@ test/
 │   ├── oidc-token-provider.spec.ts # OIDC flow (13 tests)
 │   ├── chain-token-provider.spec.ts # Chain fallback (4 tests)
 │   ├── token-provider.spec.ts      # Static/Env/Memory providers (6 tests)
-│   ├── utils.spec.ts               # isObject/isError helpers (9 tests)
+│   ├── utils.spec.ts               # isObject/isError/parseJsonValues helpers (14 tests)
 │   ├── workspace.spec.ts           # Workspace discovery (4 tests)
 │   ├── npm-cli.spec.ts             # NodeNpmCli commands (12 tests)
-│   ├── npm-cli-otp.spec.ts         # NodeNpmCli OTP and approval flow (12 tests)
+│   ├── npm-cli-otp.spec.ts         # NodeNpmCli OTP and approval flow (13 tests)
 │   ├── trust-helpers.spec.ts       # Repository, workflow, stub helpers (9 tests)
 │   └── trust.spec.ts               # trust() orchestration (26 tests)
 ├── data/                           # Test fixture data
@@ -107,7 +107,7 @@ const provider = new OidcTokenProvider({
 
 ## Coverage
 
-Coverage reports are generated with `@vitest/coverage-v8`. Current coverage: 184 tests across 14 files.
+Coverage reports are generated with `@vitest/coverage-v8`. Current coverage: 190 tests across 14 files.
 
 Areas covered:
 - Full publish pipeline (publish, skip, private, dryRun, workspace deps, invalid JSON)
