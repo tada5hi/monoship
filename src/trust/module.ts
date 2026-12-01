@@ -98,15 +98,15 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
 
     await checkNpm(npmCli, registry);
 
-    let { repository } = options;
+    let repo = options.repository;
 
-    if (!repository) {
+    if (!repo) {
         const remote = await gitRemoteFn(cwd);
 
-        repository = remote ? parseGitHubRepository(remote) : undefined;
+        repo = remote ? parseGitHubRepository(remote) : undefined;
     }
 
-    if (!repository) {
+    if (!repo) {
         throw new TrustError('Could not detect a GitHub repository, pass --repository <owner/repo>');
     }
 
@@ -116,9 +116,9 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
         fileSystem, 
     });
 
-    let { workflow } = options;
+    let flow = options.workflow;
 
-    if (!workflow) {
+    if (!flow) {
         const dir = path.posix.join(cwd, '.github', 'workflows');
         const files: WorkflowFile[] = [];
 
@@ -135,9 +135,11 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
                 `Several workflows use monoship (${candidates.join(', ')}), pass --workflow <file>`);
         }
 
-        [workflow] = candidates;
+        [flow] = candidates;
     }
 
+    const repository: string = repo;
+    const workflow: string = flow;
     const publishable = packages.filter((p) => isPackagePublishable(p));
 
     for (const name of requested) {
