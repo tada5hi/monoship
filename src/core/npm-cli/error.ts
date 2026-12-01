@@ -15,9 +15,9 @@ export class NpmCliError extends BaseError {
     constructor(
         message: string,
         options: {
-            code?: string; 
-            detail?: Record<string, unknown>; 
-            cause?: Error 
+            code?: string;
+            detail?: Record<string, unknown>;
+            cause?: Error
         } = {},
     ) {
         super(message, { code: options.code || 'ENPMCLI', statusCode: 500 });

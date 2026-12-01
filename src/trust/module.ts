@@ -74,7 +74,13 @@ function isNpmjsRegistry(registry: string): boolean {
 }
 
 async function checkNpm(npmCli: INpmCli, registry: string): Promise<void> {
-    const version = await npmCli.version();
+    let version: string;
+
+    try {
+        version = await npmCli.version();
+    } catch (e) {
+        throw new TrustError(`npm >= ${MIN_NPM_VERSION} is required but npm could not be run (${messageOf(e)})`);
+    }
 
     if (!semver.valid(version) || !semver.gte(version, MIN_NPM_VERSION)) {
         throw new TrustError(`npm >= ${MIN_NPM_VERSION} is required (found ${version})`);
@@ -100,8 +106,12 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
     const rootPackage = options.rootPackage ?? true;
     const dryRun = options.dryRun ?? false;
     const fileSystem = options.fileSystem ?? new NodeFileSystem();
-    const npmCli = options.npmCli ?? new NodeNpmCli();
     const logger = options.logger ?? new NoopLogger();
+    const npmCli = options.npmCli ?? new NodeNpmCli({
+        onApproval: (req) => {
+            logger.info(`Approve trust for ${req.packageName}: ${req.url}`);
+        },
+    });
     const gitRemoteFn = options.gitRemoteFn ?? defaultGitRemote;
     const sleep = options.sleep ?? defaultSleep;
     const now = options.now ?? (() => new Date());
@@ -129,15 +139,21 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
         throw new TrustError('Could not detect a GitHub repository, pass --repository <owner/repo>');
     }
 
+    logger.info(`repository: ${repo}`);
+
     const packages = await readWorkspace({
-        cwd, 
-        rootPackage, 
-        fileSystem, 
+        cwd,
+        rootPackage,
+        fileSystem,
     });
 
     let flow = options.workflow;
 
     if (!flow) {
+        if (!fileSystem.readDirectory) {
+            throw new TrustError('This file system cannot list directories, pass --workflow <file>');
+        }
+
         const dir = path.posix.join(cwd, '.github', 'workflows');
         const files: WorkflowFile[] = [];
 
@@ -158,6 +174,9 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
 
     const repository: string = repo;
     const workflow: string = flow;
+
+    logger.info(`workflow: ${workflow}`);
+
     const publishable = packages.filter((p) => isPackagePublishable(p));
 
     for (const name of requested) {
@@ -179,23 +198,23 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
         if (versions === undefined) {
             logger.info(`${name}: missing, will stage and trust`);
             planned.push({
-                pkg, 
-                name, 
-                stage: true, 
+                pkg,
+                name,
+                stage: true,
             });
         } else if (versions.length === 1 && versions[0] === STAGE_VERSION) {
             logger.info(`${name}: placeholder present, will trust`);
             planned.push({
-                pkg, 
-                name, 
-                stage: false, 
+                pkg,
+                name,
+                stage: false,
             });
         } else if (requested.includes(name)) {
             logger.info(`${name}: exists, will trust`);
             planned.push({
-                pkg, 
-                name, 
-                stage: false, 
+                pkg,
+                name,
+                stage: false,
             });
         } else {
             logger.info(`${name}: exists, skipping`);
@@ -205,10 +224,10 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
                 reason: 'exists (use --package to configure)',
             });
             planned.push({
-                pkg, 
-                name, 
-                stage: false, 
-                skipped: true, 
+                pkg,
+                name,
+                stage: false,
+                skipped: true,
             });
         }
     }
@@ -224,10 +243,10 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
         }
 
         return {
-            repository, 
-            workflow, 
-            dryRun, 
-            results: sortResults(), 
+            repository,
+            workflow,
+            dryRun,
+            results: sortResults(),
         };
     }
 
@@ -248,9 +267,9 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
         } catch (e) {
             logger.warn(`${plan.name}: stage failed: ${messageOf(e)}`);
             results.push({
-                name: plan.name, 
-                action: 'failed', 
-                reason: messageOf(e), 
+                name: plan.name,
+                action: 'failed',
+                reason: messageOf(e),
             });
         }
     }
@@ -260,10 +279,14 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
         let visible = false;
 
         for (;;) {
-            if ((await npmCli.view(plan.name, { registry })) !== undefined) {
-                visible = true;
+            try {
+                if ((await npmCli.view(plan.name, { registry })) !== undefined) {
+                    visible = true;
 
-                break;
+                    break;
+                }
+            } catch {
+                // treated as not visible yet, the timeout reports the failure
             }
 
             if (waited >= timeoutMs) {
@@ -281,9 +304,9 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
 
             logger.warn(`${plan.name}: ${reason}`);
             results.push({
-                name: plan.name, 
-                action: 'failed', 
-                reason, 
+                name: plan.name,
+                action: 'failed',
+                reason,
             });
         }
     }
@@ -327,10 +350,10 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
     }
 
     const report: TrustReport = {
-        repository, 
-        workflow, 
-        dryRun, 
-        results: sortResults(), 
+        repository,
+        workflow,
+        dryRun,
+        results: sortResults(),
     };
 
     const anyTrusted = results.some((r) => r.action === 'staged+trusted' || r.action === 'trusted');

@@ -188,11 +188,13 @@ npx monoship trust            # stage placeholders and configure trust
 For every publishable workspace package the registry does not know yet, it stages a placeholder
 (npm creates the package with the version `0.0.0-stage`) and then runs `npm trust github` for it.
 Packages that already exist are skipped, unless you name them with `--package`.
+A package whose only version is the `0.0.0-stage` placeholder gets trust configured automatically on a rerun.
 
 Requirements:
 
 - **npm** >= 11.15.0
-- `npm login` on registry.npmjs.org with 2FA enabled
+- macOS or Linux. Windows is not supported for `trust` in this release.
+- `npm login` on registry.npmjs.org with 2FA enabled (also required for `--dryRun`)
 - A GitHub repository and a release workflow file (both are detected, see the options)
 
 Each trust configuration needs one approval in the browser. monoship prints the approval URL, opens it, and
@@ -265,6 +267,19 @@ const packages = await publish({
 ```
 
 The `publish()` function returns an array of `Package` objects for each successfully published package.
+
+Trusted publishing setup is available as `trust()` with `TrustOptions`. It returns a `TrustReport`:
+
+```typescript
+import { trust } from 'monoship';
+
+const report = await trust({
+    cwd: '/path/to/monorepo',
+    repository: 'owner/repo',
+    workflow: 'release.yml',
+    dryRun: true,
+});
+```
 
 ### Options
 

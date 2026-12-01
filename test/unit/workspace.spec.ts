@@ -19,9 +19,9 @@ function createFileSystem(rootContent?: string) {
 describe('readWorkspace', () => {
     it('should return workspace packages without root', async () => {
         const packages = await readWorkspace({
-            cwd: '/p', 
-            rootPackage: false, 
-            fileSystem: createFileSystem(), 
+            cwd: '/p',
+            rootPackage: false,
+            fileSystem: createFileSystem(),
         });
 
         expect(packages).toHaveLength(1);
@@ -30,9 +30,9 @@ describe('readWorkspace', () => {
 
     it('should include root package first', async () => {
         const packages = await readWorkspace({
-            cwd: '/p', 
-            rootPackage: true, 
-            fileSystem: createFileSystem(), 
+            cwd: '/p',
+            rootPackage: true,
+            fileSystem: createFileSystem(),
         });
 
         expect(packages.map((p) => p.content.name)).toEqual(['root', 'a']);
@@ -42,9 +42,9 @@ describe('readWorkspace', () => {
         const fileSystem = createFileSystem(JSON.stringify({ name: 'root' }));
 
         expect(await readWorkspace({
-            cwd: '/p', 
-            rootPackage: false, 
-            fileSystem, 
+            cwd: '/p',
+            rootPackage: false,
+            fileSystem,
         })).toEqual([]);
     });
 
@@ -52,9 +52,9 @@ describe('readWorkspace', () => {
         const fileSystem = createFileSystem('{nope');
 
         await expect(readWorkspace({
-            cwd: '/p', 
-            rootPackage: false, 
-            fileSystem, 
+            cwd: '/p',
+            rootPackage: false,
+            fileSystem,
         }))
             .rejects.toThrow(/Invalid JSON in package.json/);
     });

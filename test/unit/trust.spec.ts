@@ -19,17 +19,17 @@ const NOW = new Date('2026-12-01T00:00:00.000Z');
 function createFiles(extra: Record<string, string> = {}) {
     return new MemoryFileSystem({
         '/p/package.json': JSON.stringify({
-            name: 'root', 
-            private: true, 
-            workspaces: ['packages/*'], 
+            name: 'root',
+            private: true,
+            workspaces: ['packages/*'],
         }),
         '/p/packages/a/package.json': JSON.stringify({ name: 'a', version: '1.0.0' }),
         '/p/packages/b/package.json': JSON.stringify({ name: 'b', version: '1.0.0' }),
         '/p/packages/c/package.json': JSON.stringify({ name: 'c', version: '1.0.0' }),
         '/p/packages/priv/package.json': JSON.stringify({
-            name: 'priv', 
-            version: '1.0.0', 
-            private: true, 
+            name: 'priv',
+            version: '1.0.0',
+            private: true,
         }),
         '/p/.github/workflows/release.yml': 'run: npx monoship',
         ...extra,
@@ -51,7 +51,7 @@ function setup(
             npmCli,
             gitRemoteFn: async () => 'git@github.com:o/r.git',
             sleep: async (ms) => {
-                sleeps.push(ms); 
+                sleeps.push(ms);
             },
             now: () => NOW,
             ...options,
@@ -65,9 +65,9 @@ const writes = (npmCli: MemoryNpmCli) => npmCli.calls
 describe('trust', () => {
     it('should stage and trust a missing package and skip an existing one', async () => {
         const npmCli = new MemoryNpmCli({
-            packages: { 
-                b: ['1.0.0'], 
-                c: ['1.0.0'], 
+            packages: {
+                b: ['1.0.0'],
+                c: ['1.0.0'],
             },
         });
         const report = await setup(npmCli).run();
@@ -77,14 +77,14 @@ describe('trust', () => {
         expect(report.results).toEqual([
             { name: 'a', action: 'staged+trusted' },
             {
-                name: 'b', 
-                action: 'skipped', 
-                reason: 'exists (use --package to configure)', 
+                name: 'b',
+                action: 'skipped',
+                reason: 'exists (use --package to configure)',
             },
             {
-                name: 'c', 
-                action: 'skipped', 
-                reason: 'exists (use --package to configure)', 
+                name: 'c',
+                action: 'skipped',
+                reason: 'exists (use --package to configure)',
             },
         ]);
         expect(report.expiresAt).toEqual(new Date(NOW.getTime() + 48 * 3600 * 1000));
@@ -102,16 +102,16 @@ describe('trust', () => {
 
     it('should stage all packages before trusting and sleep between trusts', async () => {
         const npmCli = new MemoryNpmCli({
-            packages: { c: ['1.0.0'] }, 
-            trustIds: { a: 'id-a' }, 
+            packages: { c: ['1.0.0'] },
+            trustIds: { a: 'id-a' },
         });
         const { run, sleeps } = setup(npmCli);
         const report = await run();
 
         expect(writes(npmCli).map((c) => `${c.method}:${c.name}`)).toEqual([
-            'stagePublish:a', 
-            'stagePublish:b', 
-            'trustGithub:a', 
+            'stagePublish:a',
+            'stagePublish:b',
+            'trustGithub:a',
             'trustGithub:b',
         ]);
         expect(sleeps.filter((ms) => ms === 2000)).toHaveLength(1);
@@ -120,10 +120,10 @@ describe('trust', () => {
 
     it('should trust an existing package listed in packages', async () => {
         const npmCli = new MemoryNpmCli({
-            packages: { 
-                a: ['1.0.0'], 
-                b: ['1.0.0'], 
-                c: ['1.0.0'], 
+            packages: {
+                a: ['1.0.0'],
+                b: ['1.0.0'],
+                c: ['1.0.0'],
             },
         });
         const report = await setup(npmCli, { packages: ['b'] }).run();
@@ -134,10 +134,10 @@ describe('trust', () => {
 
     it('should trust a package that only has the stage placeholder', async () => {
         const npmCli = new MemoryNpmCli({
-            packages: { 
-                a: ['0.0.0-stage'], 
-                b: ['1.0.0'], 
-                c: ['1.0.0'], 
+            packages: {
+                a: ['0.0.0-stage'],
+                b: ['1.0.0'],
+                c: ['1.0.0'],
             },
         });
         const report = await setup(npmCli).run();
@@ -153,9 +153,9 @@ describe('trust', () => {
 
     it('should plan without writing on dryRun', async () => {
         const npmCli = new MemoryNpmCli({
-            packages: { 
-                b: ['1.0.0'], 
-                c: ['0.0.0-stage'], 
+            packages: {
+                b: ['1.0.0'],
+                c: ['0.0.0-stage'],
             },
         });
         const report = await setup(npmCli, { dryRun: true }).run();
@@ -174,9 +174,9 @@ describe('trust', () => {
         const report = await setup(npmCli).run();
 
         expect(report.results[0]).toEqual({
-            name: 'a', 
-            action: 'failed', 
-            reason: 'stage boom', 
+            name: 'a',
+            action: 'failed',
+            reason: 'stage boom',
         });
         expect(report.results[2].action).toBe('staged+trusted');
         expect(npmCli.calls.some((c) => c.method === 'trustGithub' && c.name === 'a')).toBe(false);
@@ -184,33 +184,33 @@ describe('trust', () => {
 
     it('should report staged when trust fails after staging', async () => {
         const npmCli = new MemoryNpmCli({
-            packages: { 
-                b: ['1.0.0'], 
-                c: ['1.0.0'], 
+            packages: {
+                b: ['1.0.0'],
+                c: ['1.0.0'],
             },
             failures: { trustGithub: { a: new NpmCliError('trust boom') } },
         });
         const report = await setup(npmCli).run();
 
         expect(report.results[0]).toEqual({
-            name: 'a', 
-            action: 'staged', 
-            reason: 'trust boom', 
+            name: 'a',
+            action: 'staged',
+            reason: 'trust boom',
         });
         expect(report.expiresAt).toBeUndefined();
     });
 
     it('should fail when the placeholder never appears', async () => {
         const npmCli = new MemoryNpmCli({
-            packages: { 
-                b: ['1.0.0'], 
-                c: ['1.0.0'], 
+            packages: {
+                b: ['1.0.0'],
+                c: ['1.0.0'],
             },
             stageVisibleAfterViews: Infinity,
         });
         const report = await setup(npmCli, {
-            stageWaitTimeoutMs: 10000, 
-            stageWaitIntervalMs: 5000, 
+            stageWaitTimeoutMs: 10000,
+            stageWaitIntervalMs: 5000,
         }).run();
 
         expect(report.results[0].action).toBe('failed');
@@ -220,9 +220,9 @@ describe('trust', () => {
 
     it('should wait for a placeholder that appears later', async () => {
         const npmCli = new MemoryNpmCli({
-            packages: { 
-                b: ['1.0.0'], 
-                c: ['1.0.0'], 
+            packages: {
+                b: ['1.0.0'],
+                c: ['1.0.0'],
             },
             stageVisibleAfterViews: 2,
         });
@@ -235,9 +235,9 @@ describe('trust', () => {
 
     it('should use explicit repository, workflow and environment', async () => {
         const npmCli = new MemoryNpmCli({
-            packages: { 
-                b: ['1.0.0'], 
-                c: ['1.0.0'], 
+            packages: {
+                b: ['1.0.0'],
+                c: ['1.0.0'],
             },
         });
         const report = await setup(npmCli, {
@@ -259,9 +259,9 @@ describe('trust', () => {
 
     it('should default to a 5s stage wait interval', async () => {
         const npmCli = new MemoryNpmCli({
-            packages: { 
-                b: ['1.0.0'], 
-                c: ['1.0.0'], 
+            packages: {
+                b: ['1.0.0'],
+                c: ['1.0.0'],
             },
             stageVisibleAfterViews: 1,
         });
@@ -275,9 +275,9 @@ describe('trust', () => {
     it('should detect dist/cli.mjs workflows with rootPackage false', async () => {
         const files = createFiles({
             '/p/package.json': JSON.stringify({
-                name: 'monoship', 
-                private: true, 
-                workspaces: ['packages/*'], 
+                name: 'monoship',
+                private: true,
+                workspaces: ['packages/*'],
             }),
             '/p/.github/workflows/release.yml': 'run: node ./dist/cli.mjs',
         });
@@ -288,20 +288,32 @@ describe('trust', () => {
 
     it('should fail an existing package when trust fails', async () => {
         const npmCli = new MemoryNpmCli({
-            packages: { 
-                a: ['1.0.0'], 
-                b: ['1.0.0'], 
-                c: ['1.0.0'], 
+            packages: {
+                a: ['1.0.0'],
+                b: ['1.0.0'],
+                c: ['1.0.0'],
             },
             failures: { trustGithub: { b: new NpmCliError('nope') } },
         });
         const report = await setup(npmCli, { packages: ['b'] }).run();
 
         expect(report.results.find((r) => r.name === 'b')).toEqual({
-            name: 'b', 
-            action: 'failed', 
-            reason: 'nope', 
+            name: 'b',
+            action: 'failed',
+            reason: 'nope',
         });
+    });
+
+    it('should fail a staged package whose view keeps throwing and still trust the rest', async () => {
+        const npmCli = new MemoryNpmCli({
+            packages: { c: ['1.0.0'] },
+            failures: { viewAfterStage: { a: new Error('boom') } },
+        });
+        const report = await setup(npmCli, { stageWaitTimeoutMs: 10, stageWaitIntervalMs: 5 }).run();
+
+        expect(report.results.find((r) => r.name === 'a')?.action).toBe('failed');
+        expect(report.results.find((r) => r.name === 'a')?.reason).toMatch(/did not appear/);
+        expect(report.results.find((r) => r.name === 'b')?.action).toBe('staged+trusted');
     });
 
     describe('preflight', () => {
@@ -330,6 +342,38 @@ describe('trust', () => {
 
         it('should reject when not logged in', async () => {
             await expectReject(new MemoryNpmCli({ user: undefined }), {}, /run npm login/);
+        });
+
+        it('should wrap an npm that cannot run', async () => {
+            const npmCli = new MemoryNpmCli();
+
+            npmCli.version = async () => {
+                throw new Error('spawn npm ENOENT');
+            };
+            await expectReject(npmCli, {}, /npm >= 11.15.0 is required but npm could not be run \(spawn npm ENOENT\)/);
+        });
+
+        it('should require --workflow when the file system cannot list directories', async () => {
+            const files = createFiles();
+
+            (files as { readDirectory?: unknown }).readDirectory = undefined;
+            await expectReject(new MemoryNpmCli(), {}, /--workflow/, files);
+        });
+
+        it('should log repository and workflow after preflight', async () => {
+            const lines: string[] = [];
+            const logger = {
+                info: (m: string) => {
+                    lines.push(m);
+                },
+                success: () => {},
+                warn: () => {},
+                error: () => {},
+            };
+
+            await setup(new MemoryNpmCli(), { logger, dryRun: true }).run();
+            expect(lines).toContain('repository: o/r');
+            expect(lines).toContain('workflow: release.yml');
         });
 
         it('should reject other registries', async () => {

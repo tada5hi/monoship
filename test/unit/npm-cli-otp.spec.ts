@@ -83,9 +83,9 @@ describe('src/core/npm-cli/node otp relay', () => {
 
         expect(await cli.trustGithub('a', OPTS)).toEqual({ id: 'x1' });
         expect(requests).toEqual([{
-            packageName: 'a', 
-            action: 'trust', 
-            url: AUTH, 
+            packageName: 'a',
+            action: 'trust',
+            url: AUTH,
         }]);
         expect(urls).toEqual([DONE, DONE, DONE]);
         expect(calls).toHaveLength(2);
@@ -97,9 +97,9 @@ describe('src/core/npm-cli/node otp relay', () => {
         const { execFn } = createExec([eotp(true)]);
         const { fetchFn } = createFetch([{ status: 500 }]);
         const cli = new NodeNpmCli({
-            execFn, 
-            fetchFn, 
-            sleep: createSleep().sleep, 
+            execFn,
+            fetchFn,
+            sleep: createSleep().sleep,
         });
 
         await expect(cli.trustGithub('a', OPTS)).rejects.toThrow(/Approval failed for a \(HTTP 500\)/);
@@ -175,10 +175,10 @@ describe('src/core/npm-cli/node view', () => {
 describe('src/core/npm-cli/node otp redaction', () => {
     const leaky = {
         reject: {
-            message: 'Command failed: npm trust github a --otp=t1', 
-            cmd: 'npm trust github a --otp=t1', 
-            stderr: '', 
-            stdout: '', 
+            message: 'Command failed: npm trust github a --otp=t1',
+            cmd: 'npm trust github a --otp=t1',
+            stderr: '',
+            stdout: '',
         },
     };
 
@@ -208,7 +208,7 @@ describe('src/core/npm-cli/node otp redaction', () => {
     it('should wrap fetch errors during approval polling', async () => {
         const { execFn } = createExec([eotp(true)]);
         const fetchFn = async () => {
-            throw new Error('ECONNRESET'); 
+            throw new Error('ECONNRESET');
         };
         const err = await new NodeNpmCli({ execFn, fetchFn }).trustGithub('a', OPTS).catch((e) => e);
 

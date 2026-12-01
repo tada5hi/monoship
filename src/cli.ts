@@ -22,7 +22,7 @@ import {
 } from './core/index.ts';
 import type { ITokenProvider } from './core/index.ts';
 import { publish } from './module.ts';
-import { TrustError, trust } from './trust/index.ts';
+import { trust } from './trust/index.ts';
 import { isError } from './utils/index.ts';
 
 function isValidUrl(input: string): boolean {
@@ -208,29 +208,25 @@ cli
                 logger,
             });
 
-            logger.info(`repository: ${report.repository}`);
-            logger.info(`workflow: ${report.workflow}`);
+            const failures = report.results.filter((r) => r.action === 'failed' || r.action === 'staged');
+            const done = report.results.filter((r) => r.action === 'trusted' || r.action === 'staged+trusted');
+            const skipped = report.results.filter((r) => r.action === 'skipped');
 
-            let failed = false;
-
-            for (const result of report.results) {
-                const reason = result.reason ? `: ${result.reason}` : '';
-
-                if (report.dryRun) {
+            if (report.dryRun) {
+                for (const result of report.results) {
                     if (result.action === 'skipped') {
-                        logger.info(`${result.name}: skipped${reason}`);
+                        logger.info(`${result.name}: skipped: ${result.reason}`);
                     } else if (result.action === 'staged+trusted') {
                         logger.info(`${result.name}: would stage and trust`);
                     } else {
                         logger.info(`${result.name}: would trust`);
                     }
-                } else if (result.action === 'trusted' || result.action === 'staged+trusted') {
-                    logger.success(`${result.name}: ${result.action}`);
-                } else if (result.action === 'skipped') {
-                    logger.info(`${result.name}: skipped${reason}`);
-                } else {
-                    failed = true;
-                    logger.error(`${result.name}: ${result.action}${reason}`);
+                }
+            } else {
+                logger.info(`Trusted ${done.length}, skipped ${skipped.length}, failed ${failures.length}.`);
+
+                for (const result of failures) {
+                    logger.error(`${result.name}: ${result.action}${result.reason ? `: ${result.reason}` : ''}`);
                 }
             }
 
@@ -238,9 +234,11 @@ cli
                 logger.warn(`New trust configs expire unless a release publishes within 48h (by ${report.expiresAt.toLocaleString()}).`);
             }
 
+            const failed = !report.dryRun && failures.length > 0;
+
             process.exit(failed ? 1 : 0);
         } catch (e) {
-            if (e instanceof TrustError || isError(e)) {
+            if (isError(e)) {
                 logger.error(e.message);
 
                 if (process.env.DEBUG) {

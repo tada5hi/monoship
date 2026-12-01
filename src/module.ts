@@ -54,9 +54,9 @@ export async function publish(options: PublishOptions = {}): Promise<Package[]> 
     const logger = options.logger ?? new NoopLogger();
 
     const packages = await readWorkspace({
-        cwd, 
-        rootPackage, 
-        fileSystem, 
+        cwd,
+        rootPackage,
+        fileSystem,
     });
 
     const unpublishedPackages: Array<{ pkg: Package; token?: string }> = [];

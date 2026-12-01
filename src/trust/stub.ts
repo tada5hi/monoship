@@ -5,10 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-
 import type { PackageJson } from '../core/index.ts';
 import type { StubSource } from './types.ts';
-
 
 export function resolveStubAccess(manifest: StubSource): 'public' | 'restricted' {
     return manifest.publishConfig?.access === 'restricted' ? 'restricted' : 'public';

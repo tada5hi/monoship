@@ -16,9 +16,9 @@ export type NpmTrustGithubOptions = NpmCommandOptions & {
     environment?: string;
 };
 export type NpmApprovalRequest = {
-    packageName: string; 
-    action: string; 
-    url: string 
+    packageName: string;
+    action: string;
+    url: string
 };
 export type NpmTrustResult = { id?: string };
 

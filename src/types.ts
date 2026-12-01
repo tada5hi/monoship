@@ -6,11 +6,11 @@
  */
 
 import type {
-    IFileSystem, 
-    ILogger, 
+    IFileSystem,
+    ILogger,
     INpmCli,
-    IPackagePublisher, 
-    IRegistryClient, 
+    IPackagePublisher,
+    IRegistryClient,
     ITokenProvider,
 } from './core/index.ts';
 

@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-
 import path from 'node:path';
 import type { IFileSystem, Package, PackageJson } from './core/index.ts';
 import type { ReadWorkspaceOptions } from './types.ts';
@@ -44,9 +43,9 @@ async function readWorkspacePackages(
 
 export async function readWorkspace(options: ReadWorkspaceOptions): Promise<Package[]> {
     const {
-        cwd, 
-        rootPackage, 
-        fileSystem, 
+        cwd,
+        rootPackage,
+        fileSystem,
     } = options;
 
     const manifestPath = path.posix.join(cwd, 'package.json');

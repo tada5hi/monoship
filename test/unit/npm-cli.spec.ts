@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
-    MemoryNpmCli, 
-    NodeNpmCli, 
+    MemoryNpmCli,
+    NodeNpmCli,
     NpmCliError,
 } from '../../src/core/index.ts';
 
 type Call = {
-    command: string; 
-    args: string[]; 
-    options: { cwd: string; env: Record<string, string | undefined> } 
+    command: string;
+    args: string[];
+    options: { cwd: string; env: Record<string, string | undefined> }
 };
 
 function createExec(result: { stdout?: string; stderr?: string } | { reject: unknown } = { stdout: '' }) {
     const calls: Call[] = [];
     const execFn = async (command: string, args: string[], options: Call['options']) => {
         calls.push({
-            command, 
-            args, 
-            options, 
+            command,
+            args,
+            options,
         });
 
         if ('reject' in result) {
@@ -68,54 +68,54 @@ describe('src/core/npm-cli/node', () => {
         const cli = new NodeNpmCli({ execFn });
 
         await cli.trustGithub('x', {
-            registry: REG, 
-            repository: 'o/r', 
-            workflow: 'release.yml', 
+            registry: REG,
+            repository: 'o/r',
+            workflow: 'release.yml',
         });
         await cli.trustGithub('x', {
-            registry: REG, 
-            repository: 'o/r', 
-            workflow: 'release.yml', 
+            registry: REG,
+            repository: 'o/r',
+            workflow: 'release.yml',
             environment: 'prod',
         });
 
         expect(calls[0]?.args).toEqual([
-            'trust', 
-            'github', 
-            'x', 
-            '--repository', 
-            'o/r', 
-            '--file', 
+            'trust',
+            'github',
+            'x',
+            '--repository',
+            'o/r',
+            '--file',
             'release.yml',
-            '--allow-publish', 
-            '--yes', 
-            '--json', 
-            '--registry', 
+            '--allow-publish',
+            '--yes',
+            '--json',
+            '--registry',
             REG,
         ]);
         expect(calls[1]?.args).toEqual([
-            'trust', 
-            'github', 
-            'x', 
-            '--repository', 
-            'o/r', 
-            '--file', 
+            'trust',
+            'github',
+            'x',
+            '--repository',
+            'o/r',
+            '--file',
             'release.yml',
-            '--environment', 
-            'prod', 
-            '--allow-publish', 
-            '--yes', 
-            '--json', 
-            '--registry', 
+            '--environment',
+            'prod',
+            '--allow-publish',
+            '--yes',
+            '--json',
+            '--registry',
             REG,
         ]);
     });
 
     it('should return id from trust github stdout or empty object', async () => {
         const opts = {
-            registry: REG, 
-            repository: 'o/r', 
-            workflow: 'w.yml', 
+            registry: REG,
+            repository: 'o/r',
+            workflow: 'w.yml',
         };
         const a = createExec({ stdout: '{"id":"abc","type":"github"}' });
         const b = createExec({ stdout: 'id: abc' });
@@ -128,9 +128,9 @@ describe('src/core/npm-cli/node', () => {
         const { execFn } = createExec({ reject: { stdout: '{"error":{"code":"E403","summary":"Forbidden","authUrl":"u"}}' } });
         const err = await new NodeNpmCli({ execFn })
             .trustGithub('x', {
-                registry: REG, 
-                repository: 'o/r', 
-                workflow: 'w.yml', 
+                registry: REG,
+                repository: 'o/r',
+                workflow: 'w.yml',
             })
             .catch((e) => e);
 
@@ -144,9 +144,9 @@ describe('src/core/npm-cli/node', () => {
         const { execFn } = createExec({ reject: { stdout: 'nope', stderr: 'boom happened' } });
         const err = await new NodeNpmCli({ execFn })
             .trustGithub('x', {
-                registry: REG, 
-                repository: 'o/r', 
-                workflow: 'w.yml', 
+                registry: REG,
+                repository: 'o/r',
+                workflow: 'w.yml',
             })
             .catch((e) => e);
 
@@ -163,33 +163,33 @@ describe('src/core/npm-cli/node', () => {
             execFn,
             tmpDirFn: async () => '/tmp/stage',
             writeFileFn: async (fp, c) => {
-                files[fp] = c; 
+                files[fp] = c;
             },
             rmFn: async (dp) => {
-                removed.push(dp); 
+                removed.push(dp);
             },
         });
 
         await cli.stagePublish(
             { manifest: { name: 'x', version: '0.0.0-stage' }, readme: '# x' },
             {
-                registry: REG, 
-                tag: 'stage', 
-                access: 'public', 
+                registry: REG,
+                tag: 'stage',
+                access: 'public',
             },
         );
 
         expect(JSON.parse(files['/tmp/stage/package.json'] as string)).toEqual({ name: 'x', version: '0.0.0-stage' });
         expect(files['/tmp/stage/README.md']).toBe('# x');
         expect(calls[0]?.args).toEqual([
-            'stage', 
-            'publish', 
-            '--tag', 
-            'stage', 
-            '--access', 
-            'public', 
-            '--json', 
-            '--registry', 
+            'stage',
+            'publish',
+            '--tag',
+            'stage',
+            '--access',
+            'public',
+            '--json',
+            '--registry',
             REG,
         ]);
         expect(calls[0]?.options.cwd).toBe('/tmp/stage');
@@ -204,16 +204,16 @@ describe('src/core/npm-cli/node', () => {
             tmpDirFn: async () => '/tmp/stage',
             writeFileFn: async () => {},
             rmFn: async (dp) => {
-                removed.push(dp); 
+                removed.push(dp);
             },
         });
 
         await expect(cli.stagePublish(
             { manifest: { name: 'x', version: '0.0.0-stage' }, readme: '' },
             {
-                registry: REG, 
-                tag: 'stage', 
-                access: 'public', 
+                registry: REG,
+                tag: 'stage',
+                access: 'public',
             },
         )).rejects.toBeInstanceOf(NpmCliError);
         expect(removed).toEqual(['/tmp/stage']);
@@ -228,9 +228,9 @@ describe('src/core/npm-cli/memory', () => {
         await cli.stagePublish(
             { manifest: { name: 'x', version: '0.0.0-stage' }, readme: '' },
             {
-                registry: REG, 
-                tag: 'stage', 
-                access: 'public', 
+                registry: REG,
+                tag: 'stage',
+                access: 'public',
             },
         );
         expect(await cli.view('x', { registry: REG })).toEqual(['0.0.0-stage']);
@@ -245,9 +245,9 @@ describe('src/core/npm-cli/memory', () => {
             trustIds: { ok: 'id1' },
         });
         const o = {
-            registry: REG, 
-            repository: 'o/r', 
-            workflow: 'w.yml', 
+            registry: REG,
+            repository: 'o/r',
+            workflow: 'w.yml',
         };
 
         await expect(cli.whoami({ registry: REG })).rejects.toMatchObject({ code: 'ENEEDAUTH' });

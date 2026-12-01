@@ -22,6 +22,8 @@ type MemoryNpmCliOptions = {
     failures?: {
         stagePublish?: Record<string, Error>;
         trustGithub?: Record<string, Error>;
+        /** Makes `view` throw for a package once it has been staged. */
+        viewAfterStage?: Record<string, Error>;
     };
     trustIds?: Record<string, string>;
     /** Views that still answer `undefined` after a stage (`Infinity` for never visible). */
@@ -83,10 +85,16 @@ export class MemoryNpmCli implements INpmCli {
 
     async view(name: string, options: NpmCommandOptions): Promise<string[] | undefined> {
         this.calls.push({
-            method: 'view', 
-            name, 
-            options, 
+            method: 'view',
+            name,
+            options,
         });
+
+        const viewFailure = this.failures.viewAfterStage?.[name];
+
+        if (viewFailure && this.hiddenViews[name] !== undefined) {
+            throw viewFailure;
+        }
 
         const hidden = this.hiddenViews[name];
 
@@ -103,9 +111,9 @@ export class MemoryNpmCli implements INpmCli {
         const { name } = stub.manifest;
 
         this.calls.push({
-            method: 'stagePublish', 
-            name, 
-            options, 
+            method: 'stagePublish',
+            name,
+            options,
             stub,
         });
 
@@ -121,9 +129,9 @@ export class MemoryNpmCli implements INpmCli {
 
     async trustGithub(name: string, options: NpmTrustGithubOptions): Promise<NpmTrustResult> {
         this.calls.push({
-            method: 'trustGithub', 
-            name, 
-            options, 
+            method: 'trustGithub',
+            name,
+            options,
         });
 
         const failure = this.failures.trustGithub?.[name];

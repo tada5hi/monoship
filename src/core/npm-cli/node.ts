@@ -155,14 +155,14 @@ export class NodeNpmCli implements INpmCli {
             await this.writeFileFn(path.join(dir, 'README.md'), stub.readme);
 
             await this.run([
-                'stage', 
+                'stage',
                 'publish',
-                '--tag', 
+                '--tag',
                 options.tag,
-                '--access', 
+                '--access',
                 options.access,
                 '--json',
-                '--registry', 
+                '--registry',
                 options.registry,
             ], dir);
         } finally {
@@ -172,12 +172,12 @@ export class NodeNpmCli implements INpmCli {
 
     async trustGithub(name: string, options: NpmTrustGithubOptions): Promise<NpmTrustResult> {
         const args = [
-            'trust', 
-            'github', 
+            'trust',
+            'github',
             name,
-            '--repository', 
+            '--repository',
             options.repository,
-            '--file', 
+            '--file',
             options.workflow,
         ];
 
@@ -293,9 +293,9 @@ export class NodeNpmCli implements INpmCli {
                 return new NpmCliError(
                     summary ? redact(summary) : cause?.message || 'npm command failed',
                     {
-                        code, 
-                        detail, 
-                        cause, 
+                        code,
+                        detail,
+                        cause,
                     },
                 );
             }
