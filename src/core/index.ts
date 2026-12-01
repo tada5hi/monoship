@@ -8,6 +8,7 @@
 export * from './error.ts';
 export * from './filesystem/index.ts';
 export * from './logger/index.ts';
+export * from './npm-cli/index.ts';
 export * from './package/index.ts';
 export * from './publisher/index.ts';
 export * from './registry-client/index.ts';
