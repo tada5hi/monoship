@@ -7,4 +7,10 @@
 
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({ test: { include: ['test/unit/**/*.spec.ts'] } });
+export default defineConfig({
+    test: {
+        include: ['test/unit/**/*.spec.ts'],
+        // The package ships ESM only, so tests must not see require, module or __dirname.
+        injectCjsGlobals: false,
+    },
+});
