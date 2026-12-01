@@ -74,6 +74,7 @@ monoship/
 │   │   ├── package.spec.ts             # Package logic tests
 │   │   ├── package-dependency.spec.ts  # Workspace dep resolution tests
 │   │   ├── npm-cli-publisher.spec.ts   # NpmCliPublisher tests
+│   │   ├── hapic-registry-client.spec.ts # HapicRegistryClient tests
 │   │   ├── resolve-publisher.spec.ts   # Publisher resolution tests
 │   │   ├── oidc-token-provider.spec.ts # OIDC flow tests
 │   │   ├── chain-token-provider.spec.ts # Chain fallback tests
