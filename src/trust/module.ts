@@ -14,6 +14,7 @@ import {
     NoopLogger,
 } from '../core/index.ts';
 import type {
+    IFileSystem,
     INpmCli,
     Package,
 } from '../core/index.ts';
@@ -54,6 +55,24 @@ function messageOf(error: unknown): string {
     return isError(error) ? error.message : String(error);
 }
 
+async function readRootName(cwd: string, fileSystem: IFileSystem): Promise<string | undefined> {
+    try {
+        const raw = await fileSystem.readFile(path.posix.join(cwd, 'package.json'));
+
+        return JSON.parse(raw).name;
+    } catch {
+        return undefined;
+    }
+}
+
+function isNpmjsRegistry(registry: string): boolean {
+    try {
+        return new URL(registry).hostname === 'registry.npmjs.org';
+    } catch {
+        return false;
+    }
+}
+
 async function checkNpm(npmCli: INpmCli, registry: string): Promise<void> {
     const version = await npmCli.version();
 
@@ -63,8 +82,8 @@ async function checkNpm(npmCli: INpmCli, registry: string): Promise<void> {
 
     try {
         await npmCli.whoami({ registry });
-    } catch {
-        throw new TrustError('Not logged in to npm, run npm login first');
+    } catch (e) {
+        throw new TrustError(`Not logged in to ${registry} (${messageOf(e)}); run npm login`);
     }
 }
 
@@ -86,13 +105,13 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
     const gitRemoteFn = options.gitRemoteFn ?? defaultGitRemote;
     const sleep = options.sleep ?? defaultSleep;
     const now = options.now ?? (() => new Date());
-    const timeoutMs = options.stageWaitTimeoutMs ?? 120_000;
-    const waitIntervalMs = options.stageWaitIntervalMs ?? 3000;
+    const timeoutMs = options.stageWaitTimeoutMs ?? 180_000;
+    const waitIntervalMs = options.stageWaitIntervalMs ?? 5000;
     const trustIntervalMs = options.trustIntervalMs ?? 2000;
     const requested = options.packages ?? [];
 
     // Preflight: everything that can throw happens before any npm write.
-    if (new URL(registry).hostname !== 'registry.npmjs.org') {
+    if (!isNpmjsRegistry(registry)) {
         throw new TrustError('Trusted publishing setup supports only registry.npmjs.org');
     }
 
@@ -126,8 +145,7 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
             files.push({ name, content: await fileSystem.readFile(path.posix.join(dir, name)) });
         }
 
-        const root = packages.find((p) => p.path === cwd);
-        const candidates = detectWorkflows(files, { rootPackageName: root?.content.name });
+        const candidates = detectWorkflows(files, { rootPackageName: await readRootName(cwd, fileSystem) });
 
         if (candidates.length !== 1) {
             throw new TrustError(candidates.length === 0 ?

@@ -257,7 +257,59 @@ describe('trust', () => {
         });
     });
 
+    it('should default to a 5s stage wait interval', async () => {
+        const npmCli = new MemoryNpmCli({
+            packages: { 
+                b: ['1.0.0'], 
+                c: ['1.0.0'], 
+            },
+            stageVisibleAfterViews: 1,
+        });
+        const { run, sleeps } = setup(npmCli);
+
+        await run();
+
+        expect(sleeps).toContain(5000);
+    });
+
+    it('should detect dist/cli.mjs workflows with rootPackage false', async () => {
+        const files = createFiles({
+            '/p/package.json': JSON.stringify({
+                name: 'monoship', 
+                private: true, 
+                workspaces: ['packages/*'], 
+            }),
+            '/p/.github/workflows/release.yml': 'run: node ./dist/cli.mjs',
+        });
+        const report = await setup(new MemoryNpmCli(), { rootPackage: false }, files).run();
+
+        expect(report.workflow).toBe('release.yml');
+    });
+
+    it('should fail an existing package when trust fails', async () => {
+        const npmCli = new MemoryNpmCli({
+            packages: { 
+                a: ['1.0.0'], 
+                b: ['1.0.0'], 
+                c: ['1.0.0'], 
+            },
+            failures: { trustGithub: { b: new NpmCliError('nope') } },
+        });
+        const report = await setup(npmCli, { packages: ['b'] }).run();
+
+        expect(report.results.find((r) => r.name === 'b')).toEqual({
+            name: 'b', 
+            action: 'failed', 
+            reason: 'nope', 
+        });
+    });
+
     describe('preflight', () => {
+        it('should reject an invalid registry url', async () => {
+            await expect(setup(new MemoryNpmCli(), { registry: 'not a url' }).run())
+                .rejects.toThrow(/only registry.npmjs.org/);
+        });
+
         async function expectReject(
             npmCli: MemoryNpmCli,
             options: TrustOptions,
