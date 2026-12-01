@@ -45,7 +45,7 @@ interface IRegistryClient {
 
 Adapters: `HapicRegistryClient` (hapic HTTP), `MemoryRegistryClient` (in-memory store)
 
-`HapicRegistryClient` bounds every request, including reading the response body, with a timeout (`timeout` constructor option, default 30000 ms from `REGISTRY_TIMEOUT` in `src/constants.ts`). A timed-out request throws `RegistryError` with status 504, never the 404 that means "not published", and is not retried.
+`HapicRegistryClient` bounds every request, including reading the response body, with a timeout (`timeout` constructor option, default 300000 ms (5 minutes) from `REGISTRY_TIMEOUT` in `src/constants.ts`). A timed-out request throws `RegistryError` with status 504, never the 404 that means "not published", and is not retried.
 
 `putDistTag` issues `PUT <registry>/-/package/<name>/dist-tags/<tag>` with the version as JSON-encoded string body — the endpoint `npm dist-tag add` uses. `MemoryRegistryClient` records calls in its public `distTags` array and updates the stored packument.
 

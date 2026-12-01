@@ -32,7 +32,7 @@ export type HapicRegistryClientOptions = {
      * Abort a registry request (including reading the response body)
      * after this many milliseconds.
      *
-     * default: REGISTRY_TIMEOUT (30000)
+     * default: REGISTRY_TIMEOUT (300000, 5 minutes)
      */
     timeout?: number;
 };

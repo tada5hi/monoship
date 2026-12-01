@@ -10,4 +10,4 @@ export const REGISTRY_URL = 'https://registry.npmjs.org/';
 /**
  * Default time budget in milliseconds for a single registry request.
  */
-export const REGISTRY_TIMEOUT = 30_000;
+export const REGISTRY_TIMEOUT = 300_000;
