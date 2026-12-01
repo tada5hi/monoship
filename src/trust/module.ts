@@ -135,7 +135,7 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
                 `Several workflows use monoship (${candidates.join(', ')}), pass --workflow <file>`);
         }
 
-        [flow] = candidates;
+        flow = candidates[0] as string;
     }
 
     const repository: string = repo;
