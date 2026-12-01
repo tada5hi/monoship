@@ -15,6 +15,11 @@ export type NpmTrustGithubOptions = NpmCommandOptions & {
     workflow: string;
     environment?: string;
 };
+export type NpmApprovalRequest = {
+    packageName: string; 
+    action: string; 
+    url: string 
+};
 export type NpmTrustResult = { id?: string };
 
 export interface INpmCli {
