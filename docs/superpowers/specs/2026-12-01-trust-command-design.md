@@ -51,6 +51,8 @@ These were observed against registry.npmjs.org and drive the design:
 |--------|----------|
 | `npm stage publish` on a new name | No 2FA. A prerelease stub version requires `--tag`. Status is `validating` for ~40s, then `staged`. npm then creates the package with version `0.0.0-stage`, dist-tag `latest: 0.0.0-stage`, and npm's own "Temporary Holding Version" README. Our stub's content stays hidden in the stage queue. |
 | Stage validation time | 40s on the first probe, about 7.5 min on the second (2026-12-01); status `validating` then `staged`. |
+| `npm trust github --json` output | Two concatenated JSON documents on stdout: the planned config, then either the error (`EOTP` with `authUrl`/`doneUrl`) or the result. |
+| End-to-end (`@tada5hi/monoship-trust-probe`, 2026-12-01) | `monoship trust` staged the placeholder and configured trust with one browser approval. A GitHub Actions OIDC `npm publish` of `0.1.0` then succeeded while the `0.0.0-placeholder` stub was still pending in the stage queue. `latest` moved from `0.0.0-stage` to `0.1.0`; the stub stayed `staged`. |
 | `npm trust github <pkg> --repository o/r --file f.yml --allow-publish --yes` | Works on the `0.0.0-stage` package. Requires 2FA. The resulting config has permissions `publish, stage publish` (npm adds stage publish). |
 | `npm trust list <pkg> --json` | Requires 2FA too. Output is a JSON object `{ id, type, file, repository, permissions: ["createPackage", "createStagedPackage"] }`. |
 | 2FA without a TTY | Fails with `EOTP`. With `--json`, the error body contains `error.authUrl` (browser approval page) and `error.doneUrl`. |
