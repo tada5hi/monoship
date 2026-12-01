@@ -9,6 +9,27 @@
 * **deps:** bump libnpmpublish from 9.0.8 to 9.0.9 ([#131](https://github.com/tada5hi/workspaces-publish/issues/131)) ([10c2d17](https://github.com/tada5hi/workspaces-publish/commit/10c2d177b48f85538768fadfbf5499492e14a7b0))
 * **deps:** bump the minorandpatch group with 14 updates ([#297](https://github.com/tada5hi/workspaces-publish/issues/297)) ([3be75b1](https://github.com/tada5hi/workspaces-publish/commit/3be75b19e990a929dd61f51b3734e549f01c6f47))
 
+## [2.3.0](https://github.com/tada5hi/monoship/compare/v2.2.1...v2.3.0) (2026-12-01)
+
+
+### Features
+
+* add trust command for trusted publishing setup ([#495](https://github.com/tada5hi/monoship/issues/495)) ([0da61f3](https://github.com/tada5hi/monoship/commit/0da61f3fd2ed9894f52889ef5fbc35ddb5e869b6))
+
+
+### Bug Fixes
+
+* align engines.node and move ci to node 26 ([#496](https://github.com/tada5hi/monoship/issues/496)) ([4ef9896](https://github.com/tada5hi/monoship/commit/4ef9896a3061202788e49b01d9fbb980bf957728))
+* bound registry requests with a timeout ([#498](https://github.com/tada5hi/monoship/issues/498)) ([e40ca68](https://github.com/tada5hi/monoship/commit/e40ca68afb6318e4892247cecd9ef33dc913bb18))
+* **deps-dev:** bump browserslist from 4.28.2 to 4.28.9 ([#456](https://github.com/tada5hi/monoship/issues/456)) ([358df98](https://github.com/tada5hi/monoship/commit/358df98f64963b8e3d233de031f2b14ccca9e220))
+* **deps:** bump glob from 13.0.6 to 13.0.7 ([#494](https://github.com/tada5hi/monoship/issues/494)) ([8ce544b](https://github.com/tada5hi/monoship/commit/8ce544b4bba842386023bb0d6077fb36ada6cd4c))
+* **deps:** bump ip-address from 10.7.2 to 10.7.5 ([#472](https://github.com/tada5hi/monoship/issues/472)) ([77b45fd](https://github.com/tada5hi/monoship/commit/77b45fd20ab90d11bce7ea73e086e07228a333e8))
+* **deps:** bump picomatch from 2.3.1 to 2.3.2 ([#474](https://github.com/tada5hi/monoship/issues/474)) ([f833fd8](https://github.com/tada5hi/monoship/commit/f833fd8d36efe52594843712b48777dce054e36f))
+* **deps:** bump the minorandpatch group across 1 directory with 3 updates ([#488](https://github.com/tada5hi/monoship/issues/488)) ([0188fce](https://github.com/tada5hi/monoship/commit/0188fce99567fca4f03e4df83ed98758f1ce7ff2))
+* **deps:** bump the minorandpatch group across 1 directory with 5 updates ([#492](https://github.com/tada5hi/monoship/issues/492)) ([d7ef9bb](https://github.com/tada5hi/monoship/commit/d7ef9bb7fc37befa501117cdca5b8a7150a30408))
+* **deps:** bump the minorandpatch group across 1 directory with 6 updates ([#483](https://github.com/tada5hi/monoship/issues/483)) ([1aa12d2](https://github.com/tada5hi/monoship/commit/1aa12d2c09a67feb005ceb174da38da72d63bf39))
+* **deps:** bump the minorandpatch group with 2 updates ([#493](https://github.com/tada5hi/monoship/issues/493)) ([b3bfabc](https://github.com/tada5hi/monoship/commit/b3bfabc6a75eed9c18e9c27234f6fe3c84a6ded0))
+
 ## [2.2.1](https://github.com/tada5hi/monoship/compare/v2.2.0...v2.2.1) (2026-10-28)
 
 
