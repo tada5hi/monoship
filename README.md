@@ -24,6 +24,8 @@
     ·
     <a href="#authentication">Authentication</a>
     ·
+    <a href="#trusted-publishing-setup">Trust</a>
+    ·
     <a href="#github-action">GitHub Action</a>
     ·
     <a href="#programmatic-api">API</a>
@@ -172,6 +174,53 @@ When running in GitHub Actions with [trusted publishers](https://docs.npmjs.com/
 4. Uses that token for publishing (each package gets its own scoped token)
 
 If OIDC token exchange fails for a package, it falls back to `NODE_AUTH_TOKEN` automatically via the chain provider.
+
+## Trusted publishing setup
+
+npm only lets you configure a trusted publisher on a package that already exists, and each configuration
+needs 2FA. For a release that introduces new workspace packages, `monoship trust` does both steps for you:
+
+```bash
+npx monoship trust --dryRun   # show the plan
+npx monoship trust            # stage placeholders and configure trust
+```
+
+For every publishable workspace package the registry does not know yet, it stages a placeholder
+(npm creates the package with the version `0.0.0-stage`) and then runs `npm trust github` for it.
+Packages that already exist are skipped, unless you name them with `--package`.
+
+Requirements:
+
+- **npm** >= 11.15.0
+- `npm login` on registry.npmjs.org with 2FA enabled
+- A GitHub repository and a release workflow file (both are detected, see the options)
+
+Each trust configuration needs one approval in the browser. monoship prints the approval URL, opens it, and
+continues once you approve. It never reads or stores your npm token.
+
+### Trust Options
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--registry <registry>` | `string` | `https://registry.npmjs.org/` | Registry URL. Only registry.npmjs.org is supported. |
+| `--root <root>` | `string` | `process.cwd()` | Directory where the root `package.json` is located. |
+| `--rootPackage` | `boolean` | `true` | Also consider the root package. |
+| `--repository <repository>` | `string` | Git `origin` remote | GitHub repository as `owner/repo`. |
+| `--workflow <workflow>` | `string` | Detected | Release workflow file name, for example `release.yml`. Detected from the workflows that use monoship. |
+| `--environment <environment>` | `string` | none | GitHub environment name to bind the trust to. |
+| `--package <name>` | `string` | none | Also configure trust for this existing package. Repeatable. |
+| `--dryRun` | `boolean` | `false` | Show what would be done without changing anything. |
+
+### Things to know
+
+- **Run it right before merging the release PR.** New trust configs expire unless a release publishes within
+  48 hours, and monoship prints the deadline when it finishes.
+- **`--package` reruns create duplicates.** monoship does not list existing trust configs, because that costs
+  an extra approval per package. Running `--package <name>` twice creates two configs for that package.
+- **Never reject the staged placeholder.** Rejecting the `0.0.0-stage` stub on npmjs.com deletes the package
+  again, and trust can no longer be configured on it.
+- The command exits with `1` when a package failed, or when its placeholder was staged but trust could not be
+  configured. Run it again to retry those packages.
 
 ## GitHub Action
 

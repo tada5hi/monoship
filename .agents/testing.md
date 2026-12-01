@@ -31,7 +31,12 @@ test/
 │   ├── oidc-token-provider.spec.ts # OIDC flow (13 tests)
 │   ├── chain-token-provider.spec.ts # Chain fallback (4 tests)
 │   ├── token-provider.spec.ts      # Static/Env/Memory providers (6 tests)
-│   └── utils.spec.ts               # isObject/isError helpers (9 tests)
+│   ├── utils.spec.ts               # isObject/isError helpers (9 tests)
+│   ├── workspace.spec.ts           # Workspace discovery (4 tests)
+│   ├── npm-cli.spec.ts             # NodeNpmCli commands (12 tests)
+│   ├── npm-cli-otp.spec.ts         # NodeNpmCli OTP and approval flow (12 tests)
+│   ├── trust-helpers.spec.ts       # Repository, workflow, stub helpers (9 tests)
+│   └── trust.spec.ts               # trust() orchestration (22 tests)
 ├── data/                           # Test fixture data
 │   ├── package.json                # Mock monorepo root
 │   └── packages/
@@ -102,7 +107,7 @@ const provider = new OidcTokenProvider({
 
 ## Coverage
 
-Coverage reports are generated with `@vitest/coverage-v8`. Current coverage: 121 tests across 9 files.
+Coverage reports are generated with `@vitest/coverage-v8`. Current coverage: 180 tests across 14 files.
 
 Areas covered:
 - Full publish pipeline (publish, skip, private, dryRun, workspace deps, invalid JSON)
@@ -115,6 +120,7 @@ Areas covered:
 - Tokenless publishing
 - NpmCliPublisher (args, env, cwd, registry, access, .npmrc handling, version conflict detection, PublishError wrapping)
 - Publisher resolution (npm CLI detection, fallback to libnpmpublish)
+- Trusted publishing setup (`trust()` classification, staging, dry run, failures; `NodeNpmCli` OTP and approval handling) via `MemoryNpmCli`
 
 ## Writing New Tests
 
