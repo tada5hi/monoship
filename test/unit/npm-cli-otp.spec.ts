@@ -171,3 +171,48 @@ describe('src/core/npm-cli/node view', () => {
         expect(err.code).toBe('ENPMCLI');
     });
 });
+
+describe('src/core/npm-cli/node otp redaction', () => {
+    const leaky = {
+        reject: {
+            message: 'Command failed: npm trust github a --otp=t1', 
+            cmd: 'npm trust github a --otp=t1', 
+            stderr: '', 
+            stdout: '', 
+        },
+    };
+
+    function expectClean(err: any) {
+        expect(err.message).not.toContain('t1');
+        expect(String(err.cause?.message ?? '')).not.toContain('t1');
+        expect(JSON.stringify(err.cause?.cmd ?? '')).not.toContain('t1');
+    }
+
+    it('should not leak the approval token on retry failure', async () => {
+        const { execFn } = createExec([eotp(true), leaky]);
+        const { fetchFn } = createFetch([{ status: 200, body: { token: 't1' } }]);
+        const err = await new NodeNpmCli({ execFn, fetchFn }).trustGithub('a', OPTS).catch((e) => e);
+
+        expect(err).toBeInstanceOf(NpmCliError);
+        expectClean(err);
+    });
+
+    it('should not leak a prompted otp on retry failure', async () => {
+        const { execFn } = createExec([eotp(false), leaky]);
+        const err = await new NodeNpmCli({ execFn, promptOtp: async () => 't1' }).trustGithub('a', OPTS).catch((e) => e);
+
+        expect(err).toBeInstanceOf(NpmCliError);
+        expectClean(err);
+    });
+
+    it('should wrap fetch errors during approval polling', async () => {
+        const { execFn } = createExec([eotp(true)]);
+        const fetchFn = async () => {
+            throw new Error('ECONNRESET'); 
+        };
+        const err = await new NodeNpmCli({ execFn, fetchFn }).trustGithub('a', OPTS).catch((e) => e);
+
+        expect(err.code).toBe('EOTP');
+        expect(err.message).toBe('Approval failed for a (ECONNRESET)');
+    });
+});

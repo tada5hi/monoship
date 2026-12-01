@@ -65,6 +65,10 @@ function parseJson(text: unknown): unknown {
     }
 }
 
+function redact(text: string): string {
+    return text.replace(/--otp=\S+/g, '--otp=***');
+}
+
 export class NodeNpmCli implements INpmCli {
     private readonly execFn: ExecFn;
 
@@ -232,7 +236,15 @@ export class NodeNpmCli implements INpmCli {
         let elapsed = 0;
 
         while (true) {
-            const response = await this.fetchFn(doneUrl);
+            let response: Awaited<ReturnType<typeof this.fetchFn>>;
+
+            try {
+                response = await this.fetchFn(doneUrl);
+            } catch (e: unknown) {
+                const reason = isError(e) ? e.message : 'network error';
+
+                throw new NpmCliError(`Approval failed for ${name} (${reason})`, { code: 'EOTP' });
+            }
 
             if (response.status === 200) {
                 const body = await response.json();
@@ -266,7 +278,7 @@ export class NodeNpmCli implements INpmCli {
     }
 
     private toError(e: unknown): NpmCliError {
-        const cause = isError(e) ? e : undefined;
+        const cause = isError(e) ? new Error(redact(e.message)) : undefined;
         const stdout = isObject(e) && typeof e.stdout === 'string' ? e.stdout : '';
         const stderr = isObject(e) && typeof e.stderr === 'string' ? e.stderr : '';
 
@@ -279,7 +291,7 @@ export class NodeNpmCli implements INpmCli {
                 const summary = typeof detail.summary === 'string' ? detail.summary : undefined;
 
                 return new NpmCliError(
-                    summary || cause?.message || 'npm command failed',
+                    summary ? redact(summary) : cause?.message || 'npm command failed',
                     {
                         code, 
                         detail, 
@@ -290,7 +302,7 @@ export class NodeNpmCli implements INpmCli {
         }
 
         return new NpmCliError(
-            stderr.trim() || cause?.message || 'npm command failed',
+            redact(stderr.trim()) || cause?.message || 'npm command failed',
             { cause },
         );
     }
