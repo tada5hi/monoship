@@ -36,6 +36,25 @@ export class MemoryFileSystem implements IFileSystem {
         this.files.set(this.normalize(filePath), content);
     }
 
+    async readDirectory(dirPath: string): Promise<string[]> {
+        const prefix = `${this.normalize(dirPath)}/`;
+        const names: string[] = [];
+
+        for (const key of this.files.keys()) {
+            if (!key.startsWith(prefix)) {
+                continue;
+            }
+
+            const rest = key.slice(prefix.length);
+
+            if (rest && !rest.includes('/')) {
+                names.push(rest);
+            }
+        }
+
+        return names;
+    }
+
     async glob(
         patterns: string[],
         options: { cwd?: string; ignore?: string[] } = {},

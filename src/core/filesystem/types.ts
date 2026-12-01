@@ -10,5 +10,7 @@ export interface IFileSystem {
 
     writeFile(filePath: string, content: string): Promise<void>;
 
+    readDirectory(dirPath: string): Promise<string[]>;
+
     glob(patterns: string[], options: { cwd?: string; ignore?: string[] }): Promise<string[]>;
 }

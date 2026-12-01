@@ -15,10 +15,8 @@ import {
     resolvePublisher,
 } from './core/index.ts';
 import type {
-    IFileSystem,
     ITokenProvider,
     Package,
-    PackageJson,
 } from './core/index.ts';
 import { REGISTRY_URL } from './constants.ts';
 import {
@@ -28,7 +26,7 @@ import {
     publishPackage,
 } from './package.ts';
 import { isError } from './utils/index.ts';
-import { updatePackagesDependencies } from './package-dependency.ts';
+import { readWorkspace } from './workspace.ts';
 import type { PublishOptions } from './types.ts';
 
 function resolveTokenProvider(options: PublishOptions): ITokenProvider {
@@ -43,37 +41,6 @@ function resolveTokenProvider(options: PublishOptions): ITokenProvider {
     return new EnvTokenProvider();
 }
 
-async function readWorkspacePackages(
-    workspace: string[],
-    cwd: string,
-    fileSystem: IFileSystem,
-): Promise<Package[]> {
-    const directories = await fileSystem.glob(workspace, {
-        cwd,
-        ignore: ['node_modules/**'],
-    });
-
-    const pkgs: Package[] = [];
-
-    for (const directory of directories) {
-        try {
-            const raw = await fileSystem.readFile(
-                path.posix.join(directory, 'package.json'),
-            );
-            const content: PackageJson = JSON.parse(raw);
-
-            pkgs.push({
-                path: directory,
-                content,
-            });
-        } catch {
-            // leave this unhandled.
-        }
-    }
-
-    return pkgs;
-}
-
 export async function publish(options: PublishOptions = {}): Promise<Package[]> {
     const cwd = options.cwd || process.cwd();
     const registry = options.registry || REGISTRY_URL;
@@ -86,36 +53,11 @@ export async function publish(options: PublishOptions = {}): Promise<Package[]> 
     const tokenProvider = resolveTokenProvider(options);
     const logger = options.logger ?? new NoopLogger();
 
-    const raw = await fileSystem.readFile(path.posix.join(cwd, 'package.json'));
-    let pkg: PackageJson;
-
-    try {
-        pkg = JSON.parse(raw);
-    } catch {
-        throw new Error(`Invalid JSON in package.json at ${path.posix.join(cwd, 'package.json')}`);
-    }
-
-    const packages: Package[] = [];
-
-    if (
-        !Array.isArray(pkg.workspaces) &&
-        !rootPackage
-    ) {
-        return [];
-    }
-
-    if (rootPackage) {
-        packages.push({
-            path: cwd,
-            content: pkg,
-        });
-    }
-
-    if (Array.isArray(pkg.workspaces)) {
-        packages.push(...await readWorkspacePackages(pkg.workspaces, cwd, fileSystem));
-    }
-
-    updatePackagesDependencies(packages);
+    const packages = await readWorkspace({
+        cwd, 
+        rootPackage, 
+        fileSystem, 
+    });
 
     const unpublishedPackages: Array<{ pkg: Package; token?: string }> = [];
 

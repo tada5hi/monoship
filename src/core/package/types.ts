@@ -12,6 +12,12 @@ export type PackageJson = {
 
     version: string;
 
+    license?: string,
+
+    repository?: string | Record<string, any>,
+
+    description?: string,
+
     publishConfig?: Record<string, any>,
 
     workspaces?: string[],

@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import fg from 'fast-glob';
+import { isObject } from '../../utils/index.ts';
 import type { IFileSystem } from './types.ts';
 
 export class NodeFileSystem implements IFileSystem {
@@ -16,6 +17,22 @@ export class NodeFileSystem implements IFileSystem {
 
     async writeFile(filePath: string, content: string): Promise<void> {
         await fs.promises.writeFile(filePath, content, { encoding: 'utf-8' });
+    }
+
+    async readDirectory(dirPath: string): Promise<string[]> {
+        try {
+            const entries = await fs.promises.readdir(dirPath, { withFileTypes: true });
+
+            return entries
+                .filter((entry) => entry.isFile())
+                .map((entry) => entry.name);
+        } catch (e) {
+            if (isObject(e) && e.code === 'ENOENT') {
+                return [];
+            }
+
+            throw e;
+        }
     }
 
     async glob(

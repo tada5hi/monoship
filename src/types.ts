@@ -28,3 +28,9 @@ export type PublishOptions = {
     tokenProvider?: ITokenProvider,
     logger?: ILogger,
 };
+
+export type ReadWorkspaceOptions = {
+    cwd: string;
+    rootPackage: boolean;
+    fileSystem: IFileSystem;
+};
