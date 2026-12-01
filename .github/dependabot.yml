@@ -14,6 +14,10 @@ updates:
       schedule:
           interval: "daily"
       versioning-strategy: "increase"
+      ignore:
+          # Track the lowest supported runtime (engines.node), not the latest Node.js.
+          - dependency-name: "@types/node"
+            update-types: ["version-update:semver-major"]
       open-pull-requests-limit: 20
       commit-message:
           prefix: "fix"

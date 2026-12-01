@@ -14,8 +14,8 @@ The project uses a **hexagonal architecture** (ports & adapters) — all externa
 
 ### Requirements
 
-- **Runtime Node.js**: >= 22.0.0
-- **Development Node.js**: 24.15+ on the 24.x line, or 26+; `.nvmrc` selects Node 24 for the installed tooling.
+- **Runtime Node.js**: ^22.22.2, ^24.15.0 or >= 26 (the floor of the npm libraries `libnpmpack` and `libnpmpublish`)
+- **Development Node.js**: 24.15+ on the 24.x line, or 26+; `.nvmrc` selects Node 26. CI runs the tests on Node 22, 24 and 26.
 - **npm**: 7+ (workspace support required)
 
 ### Setup
