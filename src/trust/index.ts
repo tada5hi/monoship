@@ -9,3 +9,5 @@ export * from './repository.ts';
 export * from './stub.ts';
 export * from './workflow.ts';
 export * from './types.ts';
+export * from './error.ts';
+export * from './module.ts';

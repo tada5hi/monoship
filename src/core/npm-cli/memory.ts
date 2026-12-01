@@ -24,6 +24,8 @@ type MemoryNpmCliOptions = {
         trustGithub?: Record<string, Error>;
     };
     trustIds?: Record<string, string>;
+    /** Views that still answer `undefined` after a stage (`Infinity` for never visible). */
+    stageVisibleAfterViews?: number;
 };
 
 export class MemoryNpmCli implements INpmCli {
@@ -44,6 +46,10 @@ export class MemoryNpmCli implements INpmCli {
 
     private readonly trustIds: Record<string, string>;
 
+    private readonly stageVisibleAfterViews: number;
+
+    private readonly hiddenViews: Record<string, number>;
+
     // ----------------------------------------------------
 
     constructor(options: MemoryNpmCliOptions = {}) {
@@ -53,6 +59,8 @@ export class MemoryNpmCli implements INpmCli {
         this.packages = { ...options.packages };
         this.failures = options.failures || {};
         this.trustIds = options.trustIds || {};
+        this.stageVisibleAfterViews = options.stageVisibleAfterViews ?? 0;
+        this.hiddenViews = {};
     }
 
     // ----------------------------------------------------
@@ -80,6 +88,14 @@ export class MemoryNpmCli implements INpmCli {
             options, 
         });
 
+        const hidden = this.hiddenViews[name];
+
+        if (hidden !== undefined && hidden > 0) {
+            this.hiddenViews[name] = hidden - 1;
+
+            return undefined;
+        }
+
         return this.packages[name];
     }
 
@@ -100,6 +116,7 @@ export class MemoryNpmCli implements INpmCli {
         }
 
         this.packages[name] = ['0.0.0-stage'];
+        this.hiddenViews[name] = this.stageVisibleAfterViews;
     }
 
     async trustGithub(name: string, options: NpmTrustGithubOptions): Promise<NpmTrustResult> {

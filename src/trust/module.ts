@@ -1,0 +1,323 @@
+/*
+ * Copyright (c) 2026.
+ * Author Peter Placzek (tada5hi)
+ * For the full copyright and license information,
+ * view the LICENSE file that was distributed with this source code.
+ */
+
+import { execFile } from 'node:child_process';
+import path from 'node:path';
+import semver from 'semver';
+import {
+    NodeFileSystem,
+    NodeNpmCli,
+    NoopLogger,
+} from '../core/index.ts';
+import type {
+    INpmCli,
+    Package,
+} from '../core/index.ts';
+import { REGISTRY_URL } from '../constants.ts';
+import { isPackagePublishable } from '../package.ts';
+import { isError } from '../utils/index.ts';
+import { readWorkspace } from '../workspace.ts';
+import type {
+    TrustOptions,
+    TrustReport,
+    TrustResult,
+} from '../types.ts';
+import { TrustError } from './error.ts';
+import { parseGitHubRepository } from './repository.ts';
+import { createPlaceholderStub, resolveStubAccess } from './stub.ts';
+import { detectWorkflows } from './workflow.ts';
+import type { WorkflowFile } from './types.ts';
+
+const MIN_NPM_VERSION = '11.15.0';
+const STAGE_VERSION = '0.0.0-stage';
+const EXPIRY_MS = 48 * 60 * 60 * 1000;
+
+function defaultGitRemote(cwd: string): Promise<string | undefined> {
+    return new Promise((resolve) => {
+        execFile('git', ['remote', 'get-url', 'origin'], { cwd }, (error, stdout) => {
+            resolve(error ? undefined : String(stdout).trim() || undefined);
+        });
+    });
+}
+
+function defaultSleep(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+        setTimeout(resolve, ms);
+    });
+}
+
+function messageOf(error: unknown): string {
+    return isError(error) ? error.message : String(error);
+}
+
+async function checkNpm(npmCli: INpmCli, registry: string): Promise<void> {
+    const version = await npmCli.version();
+
+    if (!semver.valid(version) || !semver.gte(version, MIN_NPM_VERSION)) {
+        throw new TrustError(`npm >= ${MIN_NPM_VERSION} is required (found ${version})`);
+    }
+
+    try {
+        await npmCli.whoami({ registry });
+    } catch {
+        throw new TrustError('Not logged in to npm, run npm login first');
+    }
+}
+
+type Plan = {
+    pkg: Package;
+    name: string;
+    stage: boolean;
+    skipped?: boolean;
+};
+
+export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
+    const cwd = options.cwd || process.cwd();
+    const registry = options.registry || REGISTRY_URL;
+    const rootPackage = options.rootPackage ?? true;
+    const dryRun = options.dryRun ?? false;
+    const fileSystem = options.fileSystem ?? new NodeFileSystem();
+    const npmCli = options.npmCli ?? new NodeNpmCli();
+    const logger = options.logger ?? new NoopLogger();
+    const gitRemoteFn = options.gitRemoteFn ?? defaultGitRemote;
+    const sleep = options.sleep ?? defaultSleep;
+    const now = options.now ?? (() => new Date());
+    const timeoutMs = options.stageWaitTimeoutMs ?? 120_000;
+    const waitIntervalMs = options.stageWaitIntervalMs ?? 3000;
+    const trustIntervalMs = options.trustIntervalMs ?? 2000;
+    const requested = options.packages ?? [];
+
+    // Preflight: everything that can throw happens before any npm write.
+    if (new URL(registry).hostname !== 'registry.npmjs.org') {
+        throw new TrustError('Trusted publishing setup supports only registry.npmjs.org');
+    }
+
+    await checkNpm(npmCli, registry);
+
+    let { repository } = options;
+
+    if (!repository) {
+        const remote = await gitRemoteFn(cwd);
+
+        repository = remote ? parseGitHubRepository(remote) : undefined;
+    }
+
+    if (!repository) {
+        throw new TrustError('Could not detect a GitHub repository, pass --repository <owner/repo>');
+    }
+
+    const packages = await readWorkspace({
+        cwd, 
+        rootPackage, 
+        fileSystem, 
+    });
+
+    let { workflow } = options;
+
+    if (!workflow) {
+        const dir = path.posix.join(cwd, '.github', 'workflows');
+        const files: WorkflowFile[] = [];
+
+        for (const name of await fileSystem.readDirectory(dir)) {
+            files.push({ name, content: await fileSystem.readFile(path.posix.join(dir, name)) });
+        }
+
+        const root = packages.find((p) => p.path === cwd);
+        const candidates = detectWorkflows(files, { rootPackageName: root?.content.name });
+
+        if (candidates.length !== 1) {
+            throw new TrustError(candidates.length === 0 ?
+                'Could not detect a release workflow, pass --workflow <file>' :
+                `Several workflows use monoship (${candidates.join(', ')}), pass --workflow <file>`);
+        }
+
+        [workflow] = candidates;
+    }
+
+    const publishable = packages.filter((p) => isPackagePublishable(p));
+
+    for (const name of requested) {
+        const known = publishable.some((p) => p.content.name === name);
+
+        if (!known) {
+            throw new TrustError(`--package ${name} is not a publishable workspace package`);
+        }
+    }
+
+    // Classify.
+    const results: TrustResult[] = [];
+    const planned: Plan[] = [];
+
+    for (const pkg of publishable) {
+        const { name } = pkg.content;
+        const versions = await npmCli.view(name, { registry });
+
+        if (versions === undefined) {
+            logger.info(`${name}: missing, will stage and trust`);
+            planned.push({
+                pkg, 
+                name, 
+                stage: true, 
+            });
+        } else if (versions.length === 1 && versions[0] === STAGE_VERSION) {
+            logger.info(`${name}: placeholder present, will trust`);
+            planned.push({
+                pkg, 
+                name, 
+                stage: false, 
+            });
+        } else if (requested.includes(name)) {
+            logger.info(`${name}: exists, will trust`);
+            planned.push({
+                pkg, 
+                name, 
+                stage: false, 
+            });
+        } else {
+            logger.info(`${name}: exists, skipping`);
+            results.push({
+                name,
+                action: 'skipped',
+                reason: 'exists (use --package to configure)',
+            });
+            planned.push({
+                pkg, 
+                name, 
+                stage: false, 
+                skipped: true, 
+            });
+        }
+    }
+
+    const order = publishable.map((p) => p.content.name);
+    const sortResults = () => results.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+
+    if (dryRun) {
+        for (const plan of planned) {
+            if (!plan.skipped) {
+                results.push({ name: plan.name, action: plan.stage ? 'staged+trusted' : 'trusted' });
+            }
+        }
+
+        return {
+            repository, 
+            workflow, 
+            dryRun, 
+            results: sortResults(), 
+        };
+    }
+
+    const toTrust: Plan[] = [];
+
+    // Stage all missing packages first, then wait for visibility.
+    const staged: Plan[] = [];
+
+    for (const plan of planned.filter((p) => p.stage)) {
+        try {
+            logger.info(`${plan.name}: staging placeholder`);
+            await npmCli.stagePublish(createPlaceholderStub(plan.pkg.content), {
+                registry,
+                tag: 'placeholder',
+                access: resolveStubAccess(plan.pkg.content),
+            });
+            staged.push(plan);
+        } catch (e) {
+            logger.warn(`${plan.name}: stage failed: ${messageOf(e)}`);
+            results.push({
+                name: plan.name, 
+                action: 'failed', 
+                reason: messageOf(e), 
+            });
+        }
+    }
+
+    for (const plan of staged) {
+        let waited = 0;
+        let visible = false;
+
+        for (;;) {
+            if ((await npmCli.view(plan.name, { registry })) !== undefined) {
+                visible = true;
+
+                break;
+            }
+
+            if (waited >= timeoutMs) {
+                break;
+            }
+
+            await sleep(waitIntervalMs);
+            waited += waitIntervalMs;
+        }
+
+        if (visible) {
+            toTrust.push(plan);
+        } else {
+            const reason = `placeholder did not appear within ${Math.round(timeoutMs / 1000)}s`;
+
+            logger.warn(`${plan.name}: ${reason}`);
+            results.push({
+                name: plan.name, 
+                action: 'failed', 
+                reason, 
+            });
+        }
+    }
+
+    toTrust.push(...planned.filter((p) => !p.stage && !p.skipped));
+    toTrust.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+
+    let first = true;
+
+    for (const plan of toTrust) {
+        if (!first) {
+            await sleep(trustIntervalMs);
+        }
+
+        first = false;
+
+        try {
+            logger.info(`${plan.name}: configuring trust`);
+
+            const result = await npmCli.trustGithub(plan.name, {
+                registry,
+                repository,
+                workflow,
+                ...(options.environment ? { environment: options.environment } : {}),
+            });
+
+            logger.success(`${plan.name}: trusted`);
+            results.push({
+                name: plan.name,
+                action: plan.stage ? 'staged+trusted' : 'trusted',
+                ...(result.id ? { trustId: result.id } : {}),
+            });
+        } catch (e) {
+            logger.warn(`${plan.name}: trust failed: ${messageOf(e)}`);
+            results.push({
+                name: plan.name,
+                action: plan.stage ? 'staged' : 'failed',
+                reason: messageOf(e),
+            });
+        }
+    }
+
+    const report: TrustReport = {
+        repository, 
+        workflow, 
+        dryRun, 
+        results: sortResults(), 
+    };
+
+    const anyTrusted = results.some((r) => r.action === 'staged+trusted' || r.action === 'trusted');
+
+    if (anyTrusted) {
+        report.expiresAt = new Date(now().getTime() + EXPIRY_MS);
+    }
+
+    return report;
+}
