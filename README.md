@@ -251,7 +251,7 @@ Or with OIDC trusted publishing (no token needed):
 | `tag` | No | Auto-detected | Dist-tag to publish under. Overrides the prerelease identifier auto-detected from `version`. Stable versions default to `latest`. |
 | `fix-latest` | No | `true` | Repoint the `latest` dist-tag to the newly published version when it trails behind an older prerelease. |
 | `dry-run` | No | `false` | Show what would be published without actually publishing. |
-| `node-version` | No | `24` | Node.js version to set up. Set to an empty string to use the existing installation. |
+| `node-version` | No | `26` | Node.js version to set up. Set to an empty string to use the existing installation. |
 
 ## Programmatic API
 
