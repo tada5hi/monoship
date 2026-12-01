@@ -93,6 +93,12 @@ interface ILogger {
 
 Adapters: `ConsolaLogger` (wraps consola), `NoopLogger` (silent)
 
+### INpmCli (`core/npm-cli/types.ts`)
+
+Used only by `trust()` (`monoship trust`). Wraps `npm stage publish` and `npm trust github`. Adapters: `NodeNpmCli` (shells out to npm), `MemoryNpmCli` (tests). Details and invariants: [topics/trust.md](topics/trust.md).
+
+Invariants: never `npm stage reject` the placeholder, and never call `npm trust list`. Both are explained in the topic file.
+
 ## Dependency Injection
 
 Ports are injected via the `PublishOptions` type. All are optional with sensible defaults:
