@@ -27,6 +27,7 @@ test/
 │   ├── package.spec.ts             # Package logic (32 tests)
 │   ├── package-dependency.spec.ts  # Workspace dep resolution (10 tests)
 │   ├── npm-cli-publisher.spec.ts   # NpmCliPublisher (21 tests)
+│   ├── hapic-registry-client.spec.ts # HapicRegistryClient against a local HTTP server (5 tests)
 │   ├── resolve-publisher.spec.ts   # Publisher resolution (5 tests)
 │   ├── oidc-token-provider.spec.ts # OIDC flow (13 tests)
 │   ├── chain-token-provider.spec.ts # Chain fallback (4 tests)
@@ -107,7 +108,7 @@ const provider = new OidcTokenProvider({
 
 ## Coverage
 
-Coverage reports are generated with `@vitest/coverage-v8`. Current coverage: 197 tests across 14 files.
+Coverage reports are generated with `@vitest/coverage-v8`. Current coverage: 202 tests across 15 files.
 
 Areas covered:
 - Full publish pipeline (publish, skip, private, dryRun, workspace deps, invalid JSON)
