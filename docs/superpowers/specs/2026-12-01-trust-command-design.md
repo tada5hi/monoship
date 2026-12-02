@@ -54,6 +54,7 @@ These were observed against registry.npmjs.org and drive the design:
 | `npm trust github --json` output | Two concatenated JSON documents on stdout: the planned config, then either the error (`EOTP` with `authUrl`/`doneUrl`) or the result. |
 | End-to-end (`@tada5hi/monoship-trust-probe`, 2026-12-01) | `monoship trust` staged the placeholder and configured trust with one browser approval. A GitHub Actions OIDC `npm publish` of `0.1.0` then succeeded while the `0.0.0-placeholder` stub was still pending in the stage queue. `latest` moved from `0.0.0-stage` to `0.1.0`; the stub stayed `staged`. |
 | `npm trust github <pkg> --repository o/r --file f.yml --allow-publish --yes` | Works on the `0.0.0-stage` package. Requires 2FA. The resulting config has permissions `publish, stage publish` (npm adds stage publish). |
+| `_npmUser` of `latest` (2026-12-02) | Public packument data. OIDC publishes show `GitHub Actions <npm-oidc-no-reply@github.com>` (e.g. `monoship`, the probe's `0.1.0`); token publishes show the npm user (e.g. all `@hapic/*`). |
 | `npm trust list <pkg> --json` | Requires 2FA too. Output is a JSON object `{ id, type, file, repository, permissions: ["createPackage", "createStagedPackage"] }`. |
 | 2FA without a TTY | Fails with `EOTP`. With `--json`, the error body contains `error.authUrl` (browser approval page) and `error.doneUrl`. |
 | Polling `doneUrl` | Unauthenticated `GET` returns `202` while pending, `200 { "token": "..." }` after the user approves in the browser. |
@@ -99,7 +100,7 @@ The existing default command (`monoship`, publish) is unchanged. `trust` is a ne
 | `--repository` | GitHub `owner/repo`. Default: parsed from `git remote get-url origin` (https and ssh forms). |
 | `--workflow` | Workflow file name (e.g. `release.yml`). Default: auto-detected, see below. |
 | `--environment` | Optional GitHub environment, passed as `--environment`. |
-| `--package` | Repeatable. Also configure trust for these packages, which already exist on the registry. Must name a publishable workspace package; otherwise error before doing anything. |
+| `--package` | Repeatable. Force trust for these existing packages, even when they look configured already. Must name a publishable workspace package; otherwise error before doing anything. |
 
 Example run:
 
@@ -109,7 +110,7 @@ $ monoship trust
 ℹ workflow:   release.yml    (runs monoship)
 ℹ @hapic/oauth2   missing  → staging placeholder
 ℹ @hapic/vault    missing  → staging placeholder
-ℹ hapic           exists   → skipped (use --package to configure)
+ℹ hapic           published with a token → will trust
 ⏳ Approve trust for @hapic/oauth2: https://www.npmjs.com/auth/cli/…
 ✔ @hapic/oauth2  trusted (publish, stage publish)
 ⏳ Approve trust for @hapic/vault: https://www.npmjs.com/auth/cli/…
@@ -130,7 +131,13 @@ $ monoship trust
    request would return 404 for them):
    - `E404` → **missing**: stage a placeholder, then configure trust.
    - exists and listed in `--package` → configure trust only (also when the only version is `0.0.0-stage`).
-   - exists, not listed → skipped, reported. This includes a package whose only version is `0.0.0-stage`
+   - exists, `latest` published with a token (`_npmUser` is not an OIDC identity) → configure trust only.
+     Decision, added 2026-12-02: the publisher is public packument data, so this needs no approval, unlike
+     `npm trust list`. A config added since the last release is invisible, so a rerun before the next
+     release adds a duplicate config.
+   - exists, `latest` published through OIDC (`_npmUser` contains `npm-oidc-no-reply@`) → skipped
+     (reason `already publishes via trusted publishing`).
+   - exists, not listed, placeholder-only → skipped, reported. This is a package whose only version is `0.0.0-stage`
      (reason `placeholder exists (use --package to configure)`). Decision, changed 2026-12-01 after audit:
      avoids repeated approvals and duplicate configs on every rerun. Recovery after a failed trust is
      explicit: the CLI prints `rerun with --package <name> to retry trust`.

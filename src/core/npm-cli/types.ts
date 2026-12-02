@@ -15,6 +15,11 @@ export type NpmTrustGithubOptions = NpmCommandOptions & {
     workflow: string;
     environment?: string;
 };
+export type NpmPackageInfo = {
+    versions: string[];
+    /** The `latest` version was published through trusted publishing (OIDC), so trust is already set up. */
+    publishedByOidc: boolean;
+};
 export type NpmApprovalRequest = {
     packageName: string;
     action: string;
@@ -24,8 +29,8 @@ export type NpmApprovalRequest = {
 export interface INpmCli {
     version(): Promise<string>;
     whoami(options: NpmCommandOptions): Promise<string>;
-    /** Published versions; `undefined` when npm answers E404. */
-    view(name: string, options: NpmCommandOptions): Promise<string[] | undefined>;
+    /** Published versions and publisher; `undefined` when npm answers E404. */
+    view(name: string, options: NpmCommandOptions): Promise<NpmPackageInfo | undefined>;
     stagePublish(stub: NpmStageStub, options: NpmStagePublishOptions): Promise<void>;
     trustGithub(name: string, options: NpmTrustGithubOptions): Promise<void>;
 }

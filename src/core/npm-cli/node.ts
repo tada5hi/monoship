@@ -18,6 +18,7 @@ import type {
     INpmCli,
     NpmApprovalRequest,
     NpmCommandOptions,
+    NpmPackageInfo,
     NpmStagePublishOptions,
     NpmStageStub,
     NpmTrustGithubOptions,
@@ -129,23 +130,37 @@ export class NodeNpmCli implements INpmCli {
         return stdout.trim();
     }
 
-    async view(name: string, options: NpmCommandOptions): Promise<string[] | undefined> {
+    async view(name: string, options: NpmCommandOptions): Promise<NpmPackageInfo | undefined> {
         try {
             const { stdout } = await this.run(
-                ['view', name, 'versions', '--json', '--registry', options.registry],
+                // Pin to latest: an unqualified spec follows a configured `tag` (e.g. next).
+                ['view', `${name}@latest`, 'versions', '_npmUser', '--json', '--registry', options.registry],
                 this.cwd,
             );
-            const parsed = parseJsonValues(stdout).at(-1);
+            let parsed = parseJsonValues(stdout).at(-1);
 
-            if (typeof parsed === 'string') {
-                return [parsed];
+            // npm prints only the versions value when the latest version has no `_npmUser`.
+            if (typeof parsed === 'string' || Array.isArray(parsed)) {
+                parsed = { versions: parsed };
             }
 
-            if (Array.isArray(parsed)) {
-                return parsed.filter((v): v is string => typeof v === 'string');
+            if (!isObject(parsed)) {
+                throw new NpmCliError(`Unexpected npm view output for ${name}`);
             }
 
-            throw new NpmCliError(`Unexpected npm view output for ${name}`);
+            const { versions, _npmUser: npmUser } = parsed;
+
+            if (typeof versions !== 'string' && !Array.isArray(versions)) {
+                throw new NpmCliError(`Unexpected npm view output for ${name}`);
+            }
+
+            return {
+                versions: typeof versions === 'string' ?
+                    [versions] :
+                    versions.filter((v): v is string => typeof v === 'string'),
+                // OIDC publishes are attributed to e.g. "GitHub Actions <npm-oidc-no-reply@github.com>".
+                publishedByOidc: typeof npmUser === 'string' && npmUser.includes('npm-oidc-no-reply@'),
+            };
         } catch (e: unknown) {
             if (isObject(e) && e.code === 'E404') {
                 return undefined;

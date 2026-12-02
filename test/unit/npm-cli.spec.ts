@@ -48,13 +48,38 @@ describe('src/core/npm-cli/node', () => {
         expect(calls[0]?.args).toEqual(['whoami', '--registry', REG]);
     });
 
-    it('should view versions as array or bare string', async () => {
-        const a = createExec({ stdout: '["1.0.0","1.1.0"]' });
-        const b = createExec({ stdout: '"0.0.0-stage"' });
+    it('should view versions as array or bare string with the publisher', async () => {
+        const a = createExec({ stdout: JSON.stringify({ versions: ['1.0.0', '1.1.0'], _npmUser: 'me <me@example.com>' }) });
+        const b = createExec({ stdout: JSON.stringify({ versions: '0.0.0-stage' }) });
+        const c = createExec({ stdout: JSON.stringify({ versions: ['1.0.0'], _npmUser: 'GitHub Actions <npm-oidc-no-reply@github.com>' }) });
 
-        expect(await new NodeNpmCli({ execFn: a.execFn }).view('x', { registry: REG })).toEqual(['1.0.0', '1.1.0']);
-        expect(a.calls[0]?.args).toEqual(['view', 'x', 'versions', '--json', '--registry', REG]);
-        expect(await new NodeNpmCli({ execFn: b.execFn }).view('x', { registry: REG })).toEqual(['0.0.0-stage']);
+        expect(await new NodeNpmCli({ execFn: a.execFn }).view('x', { registry: REG })).toEqual({
+            versions: ['1.0.0', '1.1.0'],
+            publishedByOidc: false,
+        });
+        expect(a.calls[0]?.args).toEqual(['view', 'x@latest', 'versions', '_npmUser', '--json', '--registry', REG]);
+        expect(await new NodeNpmCli({ execFn: b.execFn }).view('x', { registry: REG })).toEqual({
+            versions: ['0.0.0-stage'],
+            publishedByOidc: false,
+        });
+        expect(await new NodeNpmCli({ execFn: c.execFn }).view('x', { registry: REG })).toEqual({
+            versions: ['1.0.0'],
+            publishedByOidc: true,
+        });
+    });
+
+    it('should accept bare versions output when the publisher is missing', async () => {
+        const a = createExec({ stdout: '["1.0.0","1.1.0"]' });
+        const b = createExec({ stdout: '"1.0.0"' });
+
+        expect(await new NodeNpmCli({ execFn: a.execFn }).view('x', { registry: REG })).toEqual({
+            versions: ['1.0.0', '1.1.0'],
+            publishedByOidc: false,
+        });
+        expect(await new NodeNpmCli({ execFn: b.execFn }).view('x', { registry: REG })).toEqual({
+            versions: ['1.0.0'],
+            publishedByOidc: false,
+        });
     });
 
     it('should return undefined from view on E404', async () => {
@@ -223,7 +248,7 @@ describe('src/core/npm-cli/memory', () => {
                 access: 'public',
             },
         );
-        expect(await cli.view('x', { registry: REG })).toEqual(['0.0.0-stage']);
+        expect(await cli.view('x', { registry: REG })).toEqual({ versions: ['0.0.0-stage'], publishedByOidc: false });
         expect(cli.calls.map((c) => c.method)).toEqual(['view', 'stagePublish', 'view']);
     });
 
