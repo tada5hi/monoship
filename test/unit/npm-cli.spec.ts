@@ -57,7 +57,7 @@ describe('src/core/npm-cli/node', () => {
             versions: ['1.0.0', '1.1.0'],
             publishedByOidc: false,
         });
-        expect(a.calls[0]?.args).toEqual(['view', 'x', 'versions', '_npmUser', '--json', '--registry', REG]);
+        expect(a.calls[0]?.args).toEqual(['view', 'x@latest', 'versions', '_npmUser', '--json', '--registry', REG]);
         expect(await new NodeNpmCli({ execFn: b.execFn }).view('x', { registry: REG })).toEqual({
             versions: ['0.0.0-stage'],
             publishedByOidc: false,
@@ -65,6 +65,20 @@ describe('src/core/npm-cli/node', () => {
         expect(await new NodeNpmCli({ execFn: c.execFn }).view('x', { registry: REG })).toEqual({
             versions: ['1.0.0'],
             publishedByOidc: true,
+        });
+    });
+
+    it('should accept bare versions output when the publisher is missing', async () => {
+        const a = createExec({ stdout: '["1.0.0","1.1.0"]' });
+        const b = createExec({ stdout: '"1.0.0"' });
+
+        expect(await new NodeNpmCli({ execFn: a.execFn }).view('x', { registry: REG })).toEqual({
+            versions: ['1.0.0', '1.1.0'],
+            publishedByOidc: false,
+        });
+        expect(await new NodeNpmCli({ execFn: b.execFn }).view('x', { registry: REG })).toEqual({
+            versions: ['1.0.0'],
+            publishedByOidc: false,
         });
     });
 

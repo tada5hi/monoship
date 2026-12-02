@@ -133,10 +133,16 @@ export class NodeNpmCli implements INpmCli {
     async view(name: string, options: NpmCommandOptions): Promise<NpmPackageInfo | undefined> {
         try {
             const { stdout } = await this.run(
-                ['view', name, 'versions', '_npmUser', '--json', '--registry', options.registry],
+                // Pin to latest: an unqualified spec follows a configured `tag` (e.g. next).
+                ['view', `${name}@latest`, 'versions', '_npmUser', '--json', '--registry', options.registry],
                 this.cwd,
             );
-            const parsed = parseJsonValues(stdout).at(-1);
+            let parsed = parseJsonValues(stdout).at(-1);
+
+            // npm prints only the versions value when the latest version has no `_npmUser`.
+            if (typeof parsed === 'string' || Array.isArray(parsed)) {
+                parsed = { versions: parsed };
+            }
 
             if (!isObject(parsed)) {
                 throw new NpmCliError(`Unexpected npm view output for ${name}`);

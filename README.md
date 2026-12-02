@@ -189,7 +189,9 @@ For every publishable workspace package the registry does not know yet, it stage
 (npm creates the package with the version `0.0.0-stage`) and then runs `npm trust github` for it.
 For packages that already exist, monoship checks who published the `latest` version, which costs no approval:
 
-- published through trusted publishing (GitHub Actions OIDC): trust is set up, the package is skipped;
+- published through trusted publishing (GitHub Actions OIDC): trust is set up, the package is skipped. This
+  does not check which repository or workflow published it; when you move a package to another repository
+  or workflow, name it with `--package`;
 - published with a token: trust is configured for it.
 
 A package whose only version is the `0.0.0-stage` placeholder is skipped, so a rerun does not ask for
@@ -224,8 +226,9 @@ continues once you approve. It never reads or stores your npm token.
   48 hours, and monoship prints the deadline when it finishes.
 - **Reruns before the next release create duplicates.** monoship does not list existing trust configs,
   because that costs an extra approval per package. Until a release publishes through OIDC, a package
-  still looks token-published, so a second run (or `--package <name>`) adds another config. Duplicates are
-  harmless and can be deleted in the package settings on npmjs.com.
+  still looks token-published, so a second run (or `--package <name>`) adds another config. Duplicates work,
+  but npm allows at most 10 trusted publishers per package, so delete them in the package settings on
+  npmjs.com.
 - **Never reject the staged placeholder.** Rejecting the `0.0.0-stage` stub on npmjs.com deletes the package
   again, and trust can no longer be configured on it.
 - The command exits with `1` when a package failed, or when its placeholder was staged but trust could not be
