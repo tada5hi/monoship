@@ -9,6 +9,13 @@
 * **deps:** bump libnpmpublish from 9.0.8 to 9.0.9 ([#131](https://github.com/tada5hi/workspaces-publish/issues/131)) ([10c2d17](https://github.com/tada5hi/workspaces-publish/commit/10c2d177b48f85538768fadfbf5499492e14a7b0))
 * **deps:** bump the minorandpatch group with 14 updates ([#297](https://github.com/tada5hi/workspaces-publish/issues/297)) ([3be75b1](https://github.com/tada5hi/workspaces-publish/commit/3be75b19e990a929dd61f51b3734e549f01c6f47))
 
+## [2.4.0](https://github.com/tada5hi/monoship/compare/v2.3.0...v2.4.0) (2026-12-02)
+
+
+### Features
+
+* **trust:** configure token-published packages without --package ([#502](https://github.com/tada5hi/monoship/issues/502)) ([03dab49](https://github.com/tada5hi/monoship/commit/03dab497f2c193f42fef7127873030cb4137e621))
+
 ## [2.3.0](https://github.com/tada5hi/monoship/compare/v2.2.1...v2.3.0) (2026-12-01)
 
 
