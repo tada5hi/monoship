@@ -171,7 +171,7 @@ cli
     .option('--repository <repository>', 'GitHub repository (owner/repo), detected from the git remote by default')
     .option('--workflow <workflow>', 'Release workflow file name, detected by default')
     .option('--environment <environment>', 'GitHub environment name')
-    .option('--package <name>', 'Configure trust for this existing package (repeatable)')
+    .option('--package <name>', 'Force trust for this existing package, even if it looks configured (repeatable)')
     .option('--dryRun', 'Show what would be done without changing anything')
     .action(async (options: {
         registry: string,

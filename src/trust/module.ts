@@ -93,6 +93,10 @@ async function checkNpm(npmCli: INpmCli, registry: string): Promise<void> {
     }
 }
 
+function isPlaceholderOnly(versions: string[]): boolean {
+    return versions.length === 1 && versions[0] === STAGE_VERSION;
+}
+
 type Plan = {
     pkg: Package;
     name: string;
@@ -203,9 +207,9 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
 
     for (const pkg of publishable) {
         const { name } = pkg.content;
-        const versions = await npmCli.view(name, { registry });
+        const info = await npmCli.view(name, { registry });
 
-        if (versions === undefined) {
+        if (info === undefined) {
             logger.info(`${name}: missing, will stage and trust`);
             planned.push({
                 pkg,
@@ -219,14 +223,25 @@ export async function trust(options: TrustOptions = {}): Promise<TrustReport> {
                 name,
                 stage: false,
             });
+        } else if (!info.publishedByOidc && !isPlaceholderOnly(info.versions)) {
+            // Published with a token: trust is not in use yet. A config added since the last
+            // release is invisible here, so this may add a harmless duplicate.
+            logger.info(`${name}: published with a token, will trust`);
+            planned.push({
+                pkg,
+                name,
+                stage: false,
+            });
         } else {
-            const placeholder = versions.length === 1 && versions[0] === STAGE_VERSION;
+            const reason = info.publishedByOidc ?
+                'already publishes via trusted publishing' :
+                'placeholder exists (use --package to configure)';
 
-            logger.info(`${name}: ${placeholder ? 'placeholder exists' : 'exists'}, skipping (use --package to configure)`);
+            logger.info(`${name}: ${reason}, skipping`);
             results.push({
                 name,
                 action: 'skipped',
-                reason: placeholder ? 'placeholder exists (use --package to configure)' : 'exists (use --package to configure)',
+                reason,
             });
             planned.push({
                 pkg,

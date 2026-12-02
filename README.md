@@ -187,9 +187,13 @@ npx monoship trust            # stage placeholders and configure trust
 
 For every publishable workspace package the registry does not know yet, it stages a placeholder
 (npm creates the package with the version `0.0.0-stage`) and then runs `npm trust github` for it.
-Packages that already exist are skipped, unless you name them with `--package`.
-A package whose only version is the `0.0.0-stage` placeholder counts as existing and is skipped too, so a
-rerun does not ask for another approval or create a duplicate config.
+For packages that already exist, monoship checks who published the `latest` version, which costs no approval:
+
+- published through trusted publishing (GitHub Actions OIDC): trust is set up, the package is skipped;
+- published with a token: trust is configured for it.
+
+A package whose only version is the `0.0.0-stage` placeholder is skipped, so a rerun does not ask for
+another approval or create a duplicate config. `--package <name>` forces trust for any existing package.
 
 Requirements:
 
@@ -211,15 +215,17 @@ continues once you approve. It never reads or stores your npm token.
 | `--repository <repository>` | `string` | Git `origin` remote | GitHub repository as `owner/repo`. |
 | `--workflow <workflow>` | `string` | Detected | Release workflow file name, for example `release.yml`. Detected from the workflows that use monoship. |
 | `--environment <environment>` | `string` | none | GitHub environment name to bind the trust to. |
-| `--package <name>` | `string` | none | Configure trust for this existing package, including a placeholder-only one. Repeatable. |
+| `--package <name>` | `string` | none | Configure trust for this existing package, even when it looks configured already. Repeatable. |
 | `--dryRun` | `boolean` | `false` | Show what would be done without changing anything. |
 
 ### Things to know
 
 - **Run it right before merging the release PR.** New trust configs expire unless a release publishes within
   48 hours, and monoship prints the deadline when it finishes.
-- **`--package` reruns create duplicates.** monoship does not list existing trust configs, because that costs
-  an extra approval per package. Running `--package <name>` twice creates two configs for that package.
+- **Reruns before the next release create duplicates.** monoship does not list existing trust configs,
+  because that costs an extra approval per package. Until a release publishes through OIDC, a package
+  still looks token-published, so a second run (or `--package <name>`) adds another config. Duplicates are
+  harmless and can be deleted in the package settings on npmjs.com.
 - **Never reject the staged placeholder.** Rejecting the `0.0.0-stage` stub on npmjs.com deletes the package
   again, and trust can no longer be configured on it.
 - The command exits with `1` when a package failed, or when its placeholder was staged but trust could not be

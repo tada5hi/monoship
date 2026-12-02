@@ -71,6 +71,7 @@ describe('trust', () => {
                 b: ['1.0.0'],
                 c: ['1.0.0'],
             },
+            oidcPublished: ['b', 'c'],
         });
         const report = await setup(npmCli).run();
 
@@ -81,12 +82,12 @@ describe('trust', () => {
             {
                 name: 'b',
                 action: 'skipped',
-                reason: 'exists (use --package to configure)',
+                reason: 'already publishes via trusted publishing',
             },
             {
                 name: 'c',
                 action: 'skipped',
-                reason: 'exists (use --package to configure)',
+                reason: 'already publishes via trusted publishing',
             },
         ]);
         expect(report.expiresAt).toEqual(new Date(NOW.getTime() + 48 * 3600 * 1000));
@@ -103,7 +104,7 @@ describe('trust', () => {
     });
 
     it('should report expiry from the first successful trust', async () => {
-        const npmCli = new MemoryNpmCli({ packages: { c: ['1.0.0'] } });
+        const npmCli = new MemoryNpmCli({ packages: { c: ['1.0.0'] }, oidcPublished: ['c'] });
         const report = await setup(npmCli).run();
 
         // a is trusted at NOW, b two seconds later; the earlier config expires first.
@@ -116,7 +117,7 @@ describe('trust', () => {
     });
 
     it('should stage all packages before trusting and sleep between trusts', async () => {
-        const npmCli = new MemoryNpmCli({ packages: { c: ['1.0.0'] } });
+        const npmCli = new MemoryNpmCli({ packages: { c: ['1.0.0'] }, oidcPublished: ['c'] });
         const { run, sleeps } = setup(npmCli);
 
         await run();
@@ -128,6 +129,29 @@ describe('trust', () => {
             'trustGithub:b',
         ]);
         expect(sleeps.filter((ms) => ms === 2000)).toHaveLength(1);
+    });
+
+    it('should trust an existing package published with a token without --package', async () => {
+        const npmCli = new MemoryNpmCli({
+            packages: {
+                a: ['1.0.0'],
+                b: ['1.0.0'],
+                c: ['1.0.0'],
+            },
+            oidcPublished: ['c'],
+        });
+        const report = await setup(npmCli).run();
+
+        expect(report.results).toEqual([
+            { name: 'a', action: 'trusted' },
+            { name: 'b', action: 'trusted' },
+            {
+                name: 'c',
+                action: 'skipped',
+                reason: 'already publishes via trusted publishing',
+            },
+        ]);
+        expect(npmCli.calls.some((c) => c.method === 'stagePublish')).toBe(false);
     });
 
     it('should trust an existing package listed in packages', async () => {
@@ -151,6 +175,7 @@ describe('trust', () => {
                 b: ['1.0.0'],
                 c: ['1.0.0'],
             },
+            oidcPublished: ['b', 'c'],
         });
         const report = await setup(npmCli).run();
 
@@ -169,6 +194,7 @@ describe('trust', () => {
                 b: ['1.0.0'],
                 c: ['1.0.0'],
             },
+            oidcPublished: ['b', 'c'],
         });
         const report = await setup(npmCli, { packages: ['a'] }).run();
 
@@ -187,6 +213,7 @@ describe('trust', () => {
                 b: ['1.0.0'],
                 c: ['0.0.0-stage'],
             },
+            oidcPublished: ['b'],
         });
         const report = await setup(npmCli, { dryRun: true }).run();
 
@@ -199,6 +226,7 @@ describe('trust', () => {
     it('should fail a package on stage error and continue', async () => {
         const npmCli = new MemoryNpmCli({
             packages: { b: ['1.0.0'] },
+            oidcPublished: ['b'],
             failures: { stagePublish: { a: new NpmCliError('stage boom') } },
         });
         const report = await setup(npmCli).run();
@@ -218,6 +246,7 @@ describe('trust', () => {
                 b: ['1.0.0'],
                 c: ['1.0.0'],
             },
+            oidcPublished: ['b', 'c'],
             failures: { trustGithub: { a: new NpmCliError('trust boom') } },
         });
         const report = await setup(npmCli).run();
@@ -236,6 +265,7 @@ describe('trust', () => {
                 b: ['1.0.0'],
                 c: ['1.0.0'],
             },
+            oidcPublished: ['b', 'c'],
             stageVisibleAfterViews: Infinity,
         });
         const report = await setup(npmCli, {
@@ -254,6 +284,7 @@ describe('trust', () => {
                 b: ['1.0.0'],
                 c: ['1.0.0'],
             },
+            oidcPublished: ['b', 'c'],
             stageVisibleAfterViews: 2,
         });
         const { run, sleeps } = setup(npmCli, { stageWaitIntervalMs: 5000 });
@@ -269,6 +300,7 @@ describe('trust', () => {
                 b: ['1.0.0'],
                 c: ['1.0.0'],
             },
+            oidcPublished: ['b', 'c'],
         });
         const report = await setup(npmCli, {
             repository: 'x/y',
@@ -293,6 +325,7 @@ describe('trust', () => {
                 b: ['1.0.0'],
                 c: ['1.0.0'],
             },
+            oidcPublished: ['b', 'c'],
             stageVisibleAfterViews: 1,
         });
         const { run, sleeps } = setup(npmCli);

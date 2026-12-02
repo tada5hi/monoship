@@ -9,6 +9,7 @@ import { NpmCliError } from './error.ts';
 import type {
     INpmCli,
     NpmCommandOptions,
+    NpmPackageInfo,
     NpmStagePublishOptions,
     NpmStageStub,
     NpmTrustGithubOptions,
@@ -18,6 +19,8 @@ type MemoryNpmCliOptions = {
     npmVersion?: string;
     user?: string | undefined;
     packages?: Record<string, string[]>;
+    /** Packages whose latest version was published through trusted publishing. */
+    oidcPublished?: string[];
     failures?: {
         stagePublish?: Record<string, Error>;
         trustGithub?: Record<string, Error>;
@@ -42,6 +45,8 @@ export class MemoryNpmCli implements INpmCli {
 
     private readonly packages: Record<string, string[]>;
 
+    private readonly oidcPublished: string[];
+
     private readonly failures: NonNullable<MemoryNpmCliOptions['failures']>;
 
     private readonly stageVisibleAfterViews: number;
@@ -55,6 +60,7 @@ export class MemoryNpmCli implements INpmCli {
         this.npmVersion = options.npmVersion ?? '11.20.0';
         this.user = 'user' in options ? options.user : 'tester';
         this.packages = { ...options.packages };
+        this.oidcPublished = options.oidcPublished ?? [];
         this.failures = options.failures || {};
         this.stageVisibleAfterViews = options.stageVisibleAfterViews ?? 0;
         this.hiddenViews = {};
@@ -78,7 +84,7 @@ export class MemoryNpmCli implements INpmCli {
         return this.user;
     }
 
-    async view(name: string, options: NpmCommandOptions): Promise<string[] | undefined> {
+    async view(name: string, options: NpmCommandOptions): Promise<NpmPackageInfo | undefined> {
         this.calls.push({
             method: 'view',
             name,
@@ -99,7 +105,9 @@ export class MemoryNpmCli implements INpmCli {
             return undefined;
         }
 
-        return this.packages[name];
+        const versions = this.packages[name];
+
+        return versions ? { versions, publishedByOidc: this.oidcPublished.includes(name) } : undefined;
     }
 
     async stagePublish(stub: NpmStageStub, options: NpmStagePublishOptions): Promise<void> {
