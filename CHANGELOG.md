@@ -9,6 +9,14 @@
 * **deps:** bump libnpmpublish from 9.0.8 to 9.0.9 ([#131](https://github.com/tada5hi/workspaces-publish/issues/131)) ([10c2d17](https://github.com/tada5hi/workspaces-publish/commit/10c2d177b48f85538768fadfbf5499492e14a7b0))
 * **deps:** bump the minorandpatch group with 14 updates ([#297](https://github.com/tada5hi/workspaces-publish/issues/297)) ([3be75b1](https://github.com/tada5hi/workspaces-publish/commit/3be75b19e990a929dd61f51b3734e549f01c6f47))
 
+## [2.4.1](https://github.com/tada5hi/monoship/compare/v2.4.0...v2.4.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group across 1 directory with 2 updates ([#509](https://github.com/tada5hi/monoship/issues/509)) ([b7f4971](https://github.com/tada5hi/monoship/commit/b7f49715a6dcd42c48957c2a05ade5166493099f))
+* **deps:** bump the minorandpatch group across 1 directory with 4 updates ([#505](https://github.com/tada5hi/monoship/issues/505)) ([a06a976](https://github.com/tada5hi/monoship/commit/a06a976f89cf70774e51886eee0fd4cbbb8c3968))
+
 ## [2.4.0](https://github.com/tada5hi/monoship/compare/v2.3.0...v2.4.0) (2026-12-02)
 
 
