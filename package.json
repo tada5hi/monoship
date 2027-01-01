@@ -70,6 +70,7 @@
         "@types/node": "^22.20.8",
         "@types/pacote": "^11.1.8",
         "@types/semver": "^7.8.0",
+        "@typescript/native": "npm:typescript@~7.1.2",
         "@vitest/coverage-v8": "^5.1.2",
         "cross-env": "^10.1.0",
         "eslint": "^10.17.0",
